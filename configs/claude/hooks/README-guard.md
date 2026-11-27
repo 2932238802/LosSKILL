@@ -21,18 +21,18 @@
 
 | 类别 | 命中示例 | 决定 |
 |---|---|---|
-| destructive | `rm -rf /`、`rm -rf /*`、`rm -rf ~`、`rm -rf $HOME`、`rm -rf C:/`、`rm -rf .`、`rm -rf .git` | deny |
-| destructive | `git reset --hard`、`git clean -fdx` | deny |
+| destructive | `rm -rf /`、`rm -r -f /`、`rm --recursive --force /`、`rm -rf ~`、`rm -rf $HOME`、`rm -rf C:/`、`rm -rf .`、`rm -rf .git` | deny |
+| destructive | `git reset --hard`、`git clean -fdx`、`git clean -d -f`、`git clean --force -d` | deny |
 | destructive | `dd ... of=/dev/...`、`mkfs`、`fdisk`、`parted` | deny |
 | remote-write | `git push --force` / `--force-with-lease` / `-f` | deny |
-| privilege | `shutdown` / `reboot`、`chmod -R ... /` | deny |
+| privilege | 段首命令为 `shutdown` / `reboot` / `poweroff` / `halt`；`chmod -R ... /` | deny |
 | self-protect | 重定向/tee 写 `/etc/`、`~/.ssh/`、`~/.aws/`、`~/.claude/settings*.json`、`~/.claude/hooks/` | deny |
 | secret | `rm -rf ~/.ssh`、`rm -rf ~/.aws`、`cat ~/.ssh/id_rsa` | deny |
 | exfil | `cat .env \| curl ...`、`env \| nc ...` | deny |
 | remote-exec | `curl ... \| sh`、`wget ... \| bash` | ask |
-| privilege | `sudo rm/dd/mkfs/systemctl/tee` | ask |
+| privilege | `sudo systemctl ...`、`sudo tee ...` | ask |
 
-放行：项目内清理（`rm -rf node_modules`、`rm -rf /tmp/build`、`rm -rf ./dist`）、普通 `git push`、普通 `rm -f`。
+放行：项目内清理（`rm -rf node_modules`、`rm -rf /tmp/build`、`rm -rf ./dist`）、普通 `git push`、普通 `rm -f`；提交信息或 `echo` 里出现 `reboot`、`mkfs` 等词不会被当成命令。`rm` 与 `git clean` 按参数逐个解析，拆开的 `-r -f` 与长选项同样拦截；`bash -c "..."` 会展开内层命令（最多两层）。
 
 ### 文件（Write / Edit / MultiEdit / Read / NotebookEdit）
 
@@ -74,6 +74,8 @@ LOSSKILL_AUDIT_LOG=/tmp/guard.jsonl \
 ## 已知边界
 
 - 不做语义分析：`bash -c "r''m -rf /"` 这类混淆可能绕过；守卫只提高成本，不保证拦截。
+- `rm` / `git clean` / 关机 / 磁盘 / 权限规则按「段首程序」解析；重定向、外传、force push 仍整串扫描，引号内文本偶尔会误伤。
+- 普通 Read 的快速放行大小写不敏感；路径含 `.env`、`.ssh`、`credentials` 等特征才进入 Python 守卫。
 - 不限制 MCP 工具的参数（只审计 tool 名）；MCP 侧的危险动作仍靠目标服务自身权限。
 - `ask` 在无交互的子代理里可能表现为阻塞或自动拒绝，这是宿主行为，不是守卫逻辑。
 - 改了规则先跑 `py -3 -m py_compile configs/claude/hooks/guard.py` 与 `./scripts/selftest.sh`，再 `install-claude-config.sh --dry-run` 部署。

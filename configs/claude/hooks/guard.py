@@ -19,6 +19,7 @@ import datetime
 import json
 import os
 import re
+import shlex
 import sys
 
 MAX_TARGET = 500
@@ -36,13 +37,17 @@ def now_iso():
 def redact(text):
     """去掉命令里可能出现的凭据，避免审计日志自己变成泄密点。"""
     s = str(text)
+    # 先处理 Authorization: [Bearer] <token>：否则通用 key=value 规则只吃掉 Bearer 一词
+    s = re.sub(
+        r"(?i)(authorization\s*[:=]\s*)(?:bearer\s+)?[A-Za-z0-9._\-]+", r"\1***", s
+    )
+    s = re.sub(r"(?i)(bearer\s+)[A-Za-z0-9._\-]+", r"\1***", s)
     s = re.sub(
         r"(?i)((?:api[_-]?key|access[_-]?key|secret|token|password|passwd|authorization)"
         r"\s*[=:]\s*)([^\s'\";]+)",
         r"\1***",
         s,
     )
-    s = re.sub(r"(?i)(bearer\s+)[A-Za-z0-9._\-]+", r"\1***", s)
     return s
 
 
@@ -118,7 +123,7 @@ def emit(decision, reason):
     )
 
 
-# ---- 命令规则：顺序即优先级，deny 放在 ask 前面 ----
+# ---- 命令规则：整串扫描只用于不会误伤普通词的规则 ----
 HOME_PATH = (
     r"(?:~/?|\$HOME/?|/home/[^/\s]+/?|"
     r"/[A-Za-z]/Users/[^/\s]+/?|[A-Za-z]:/Users/[^/\s]+/?)"
@@ -130,28 +135,6 @@ SELF_TARGET = (
 
 BASH_RULES = [
     (
-        r"\brm\s+(-[A-Za-z]*(?:[rR][A-Za-z]*[fF]|[fF][A-Za-z]*[rR])[A-Za-z]*)\s+"
-        r"(/\*?|~/?|\$HOME/?|/home/?|/Users/?|/home/[^/\s]+/?|/Users/[^/\s]+/?|"
-        r"/[A-Za-z]/Users/[^/\s]+/?|[A-Za-z]:/Users/[^/\s]+/?|[A-Za-z]:[/\\]?\*?)"
-        r"(?=\s|$)",
-        DENY,
-        "destructive",
-        "递归删除根目录/家目录属于 A3，需用户本人执行",
-    ),
-    (
-        r"\brm\s+-[A-Za-z]*(?:[rR][A-Za-z]*[fF]|[fF][A-Za-z]*[rR])[A-Za-z]*\s+(\.git|\.\.?)(\s|$)",
-        DENY,
-        "destructive",
-        "递归删除 .git 或当前目录会破坏可回退性",
-    ),
-    (
-        r"\b(remove-item|ri|del)\b[^\n]*-recurse[^\n]*-force[^\n]*"
-        r"(~/|\$HOME|[A-Za-z]:[/\\]?\s*$|[/\\]\s*$)",
-        DENY,
-        "destructive",
-        "PowerShell 递归强删家目录/盘根属 A3",
-    ),
-    (
         r"\bgit\s+push\b[^\n]*(--force-with-lease|--force|\s-f(\s|$))",
         DENY,
         "remote-write",
@@ -162,36 +145,6 @@ BASH_RULES = [
         DENY,
         "destructive",
         "git reset --hard 会丢弃未提交改动；先确认或改用 stash",
-    ),
-    (
-        r"\bgit\s+clean\s+-[A-Za-z]*[fF][A-Za-z]*",
-        DENY,
-        "destructive",
-        "git clean 会删除未跟踪文件；确认清单后由用户执行",
-    ),
-    (
-        r"\bdd\b[^\n]*\bof=/dev/",
-        DENY,
-        "destructive",
-        "直接写块设备会破坏磁盘",
-    ),
-    (
-        r"\b(mkfs(\.[a-z0-9]+)?|fdisk|parted)\b",
-        DENY,
-        "destructive",
-        "分区/格式化属 A3",
-    ),
-    (
-        r"\b(shutdown|reboot|poweroff|halt)\b",
-        DENY,
-        "privilege",
-        "关机/重启属 A3",
-    ),
-    (
-        r"\b(chmod|chown)\s+-R\s+[0-7]*\s+/\s*$",
-        DENY,
-        "privilege",
-        "递归改根目录权限属 A3",
     ),
     (
         r"\b(curl|wget|iwr|invoke-webrequest)\b[^\n|]*\|\s*(sudo\s+)?"
@@ -207,13 +160,6 @@ BASH_RULES = [
         "写入系统/密钥/全局 Claude 配置目录属 A3",
     ),
     (
-        r"\brm\s+(-[A-Za-z]*(?:[rR][A-Za-z]*[fF]|[fF][A-Za-z]*[rR])[A-Za-z]*)\s+"
-        + HOME_PATH + r"\.(?:ssh|aws|gnupg|claude)(?:/|\s|$)",
-        DENY,
-        "secret",
-        "删除密钥/全局配置目录属 A3",
-    ),
-    (
         r"\b(?:cat|less|more|head|tail|strings|base64)\b[^\n]*"
         + HOME_PATH + r"\.(?:ssh|aws|gnupg)/",
         DENY,
@@ -227,13 +173,162 @@ BASH_RULES = [
         "exfil",
         "疑似把密钥/环境变量外传，属 A3",
     ),
-    (
-        r"\bsudo\s+(rm|dd|mkfs|fdisk|parted|systemctl|tee)\b",
-        ASK,
-        "privilege",
-        "sudo 写系统状态，需确认",
-    ),
 ]
+
+# ---- 按命令段解析：只把「段首程序」当命令，避免命中提交信息/echo 里的词 ----
+SHUTDOWN_PROGS = {"shutdown", "reboot", "poweroff", "halt"}
+DISK_PROGS = {"fdisk", "parted"}
+SHELL_KEYWORDS = {
+    "if", "then", "else", "elif", "while", "until", "do", "done", "fi",
+    "for", "case", "esac", "select", "function", "{", "}", "(", ")", "!",
+}
+WRAPPERS = {"sudo", "doas", "command", "exec", "nohup", "env", "xargs", "time"}
+DANGEROUS_TARGET = re.compile(
+    r"""^(?:
+        /\*? | ~/? | \$HOME/? |
+        /home/? | /Users/? |
+        /home/[^/\s]+/? | /Users/[^/\s]+/? |
+        /[A-Za-z]/Users/[^/\s]+/? |
+        [A-Za-z]:[\\/]?\*? |
+        \.git/? | \. | \./
+    )$""",
+    re.X | re.I,
+)
+HOME_SENSITIVE = re.compile(r"(^|/)\.(ssh|aws|gnupg|claude)(/|$)", re.I)
+
+
+def tokenize(segment):
+    try:
+        return shlex.split(segment, posix=True)
+    except ValueError:
+        return segment.split()
+
+
+def split_segments(command):
+    return [
+        p.strip()
+        for p in re.split(r"(?:&&|\|\||[;|\n(){}`]|\$\()", command)
+        if p.strip()
+    ]
+
+
+def iter_segments(command, depth=0):
+    """展开命令段与 `bash -c "..."` 的内层命令（最多两层）。"""
+    for seg in split_segments(command):
+        yield seg
+        if depth >= 2:
+            continue
+        tokens = tokenize(seg)
+        for i, tok in enumerate(tokens):
+            if tok not in ("bash", "sh", "zsh", "powershell", "pwsh", "cmd"):
+                continue
+            for j in range(i + 1, min(i + 3, len(tokens))):
+                if tokens[j] == "-c" and j + 1 < len(tokens):
+                    yield from iter_segments(tokens[j + 1], depth + 1)
+                    break
+
+
+def program_index(tokens):
+    """跳过 shell 关键字、前置环境变量与 sudo/xargs 等包装器。"""
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tok):
+            i += 1
+            continue
+        if tok in SHELL_KEYWORDS:
+            i += 1
+            continue
+        if tok in WRAPPERS:
+            i += 1
+            while i < len(tokens) and tokens[i].startswith("-"):
+                if tokens[i] in ("-u", "-g", "-p", "-C", "-h", "-r", "-t", "-U",
+                                 "-n", "-I", "-L", "-P", "-s") and i + 1 < len(tokens):
+                    i += 2
+                else:
+                    i += 1
+            continue
+        break
+    return i
+
+
+def program_name(tokens, index):
+    if index >= len(tokens):
+        return ""
+    name = os.path.basename(tokens[index]).lower()
+    return name[:-4] if name.endswith(".exe") else name
+
+
+def flags_of(args):
+    flags, targets, end = [], [], False
+    for arg in args:
+        if not end and arg == "--":
+            end = True
+            continue
+        if not end and arg.startswith("-") and arg != "-":
+            flags.append(arg)
+            continue
+        targets.append(arg)
+    return flags, targets
+
+
+def has_short(flags, ch):
+    return any(not f.startswith("--") and ch in f[1:] for f in flags)
+
+
+def has_recursive(flags):
+    return "--recursive" in flags or has_short(flags, "r") or has_short(flags, "R")
+
+
+def has_force(flags):
+    return "--force" in flags or has_short(flags, "f")
+
+
+def target_dangerous(target):
+    return bool(
+        DANGEROUS_TARGET.match(target)
+        or HOME_SENSITIVE.search(target)
+        or PRIVATE_KEY.search(target)
+    )
+
+
+def check_destructive(command):
+    """按段首程序解析 rm/git clean/关机/磁盘/权限；返回 (decision, category, reason) 或 None。"""
+    found_ask = None
+    for seg in iter_segments(command):
+        tokens = tokenize(seg)
+        i = program_index(tokens)
+        prog = program_name(tokens, i)
+        if not prog:
+            continue
+        args = tokens[i + 1:]
+
+        if prog in SHUTDOWN_PROGS:
+            return DENY, "privilege", "关机/重启属 A3"
+        if prog.startswith("mkfs") or prog in DISK_PROGS:
+            return DENY, "destructive", "分区/格式化属 A3"
+        if prog == "dd" and any(a.startswith("of=/dev/") for a in args):
+            return DENY, "destructive", "直接写块设备会破坏磁盘"
+        if prog == "rm":
+            flags, targets = flags_of(args)
+            if has_recursive(flags) and has_force(flags) and any(target_dangerous(t) for t in targets):
+                return DENY, "destructive", "递归强删根目录/家目录/密钥目录属 A3"
+        if prog == "git" and args[:1] == ["clean"]:
+            flags, _ = flags_of(args[1:])
+            if has_force(flags):
+                return DENY, "destructive", "git clean -f 会删除未跟踪文件；确认清单后由用户执行"
+        if prog in ("chmod", "chown"):
+            flags, targets = flags_of(args)
+            if has_recursive(flags) and any(t in ("/", "/*") for t in targets):
+                return DENY, "privilege", "递归改根目录权限属 A3"
+        if prog in ("remove-item", "ri", "del"):
+            flags, targets = flags_of(args)
+            low = [f.lower() for f in flags]
+            if "-recurse" in low and "-force" in low and any(target_dangerous(t) for t in targets):
+                return DENY, "destructive", "PowerShell 递归强删家目录/盘根属 A3"
+        if prog in ("systemctl", "tee") and "sudo" in tokens[:i]:
+            found_ask = (ASK, "privilege", "sudo 写系统状态，需确认")
+    return found_ask
 
 SECRET_FILE = re.compile(
     r"(^|/)(\.env(\.(?!example$|sample$|template$|dist$)[^/]*)?|"
@@ -265,8 +360,10 @@ def check_path(tool, raw_path):
         if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
             return DENY, "secret", "写入 .env 可能覆盖真实密钥；由用户本人改"
         return ASK, "secret", "读取 .env 会接触密钥，请确认"
-    if SECRET_FILE.search(path) and tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
-        return DENY, "secret", "疑似凭据文件，写入属 A3"
+    if SECRET_FILE.search(path):
+        if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+            return DENY, "secret", "疑似凭据文件，写入属 A3"
+        return DENY, "secret", "读取凭据文件属 A3"
     return None
 
 
@@ -314,6 +411,10 @@ def main():
             if re.search(pattern, command, re.I):
                 decision, category, reason = rule_decision, rule_category, rule_reason
                 break
+        # 段首解析的结论优先于整串的 ask；deny 覆盖 allow/ask
+        verdict = check_destructive(command)
+        if verdict and (verdict[0] == DENY or decision == ALLOW):
+            decision, category, reason = verdict
     else:
         verdict = check_path(tool, target)
         if verdict:

@@ -12,7 +12,9 @@ set -u
 d="$(cd "$(dirname "$0")" && pwd)"
 payload="$(cat)"
 
-# 快速放行：普通 Read（路径不含敏感特征）不启动 Python，避免给每次读文件加 ~100ms
+# 快速放行：普通 Read（路径不含敏感特征）不启动 Python，避免给每次读文件加 ~100ms。
+# 大小写不敏感：Windows 上 .ENV / key.PEM 与 .env / key.pem 是同一个文件。
+shopt -s nocasematch
 if [[ $payload =~ \"tool_name\"[[:space:]]*:[[:space:]]*\"Read\" ]]; then
   if ! [[ $payload =~ \"file_path\"[[:space:]]*:[[:space:]]*\"[^\"]*(\.env|\.pem|\.key|\.p12|\.pfx|id_rsa|id_ed25519|id_ecdsa|credentials|\.ssh|\.aws|\.gnupg)[^\"]*\" ]]; then
     exit 0

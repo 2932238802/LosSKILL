@@ -182,8 +182,8 @@ fi
 
 {
   printf '<!-- context-pack: generated=%s doc_root=%s project_root=%s task=%s cr=%s budget=%s -->\n' \
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$doc_root" "$project_root" "${task:-未指定}" "${cr:-无}" "$budget"
-  printf '# Context Pack — %s%s\n\n' "${task:-未指定任务}" "${cr:+ / $cr}"
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$doc_root" "$project_root" "${task_arg:-未指定}" "${cr:-无}" "$budget"
+  printf '# Context Pack — %s%s\n\n' "${task_arg:-未指定任务}" "${cr:+ / $cr}"
 
   printf '## 0. 读法（四层记忆）\n'
   printf -- '- L1 工作记忆：本任务；只读本包列出的切片，不通读全仓库。\n'
@@ -192,13 +192,15 @@ fi
   printf -- '- L4 程序记忆：Skill 与脚本，按需加载；本包不复制。\n\n'
 
   printf '## 1. 任务（L2 情节）\n'
-  if [ -n "$task" ]; then
-    block="$(task_block "$tasks_file" "$task")"
+  if [ -n "$task_arg" ]; then
+    block="$(task_block "$tasks_file" "$task_arg")"
     if [ -n "$block" ]; then
       printf '%s\n' "$block"
     else
-      printf -- '- 04-tasks.md 未找到 %s；先核对任务编号。\n' "$task"
+      printf -- '- 04-tasks.md 未找到 %s；先核对任务编号。\n' "$task_arg"
     fi
+  elif [ -n "$cr" ]; then
+    printf -- '- 未指定 --task；报告按当前 CR %s 取最近 3 份，任务细节见 04-tasks.md。\n' "$cr"
   else
     printf -- '- 未指定 --task，且 STATUS 无当前 CR。\n'
   fi

@@ -13,7 +13,7 @@
 #   - dispatch / route-change / new-report 的简报、分级与报告骨架
 #   - worktree 创建/幂等/清理、脏工作区与未合入分支保护
 #   - context-pack 四层切片、摘要抽取、预算警告与落盘
-#   - guard 守卫：高危 deny / .env 读 ask / 普通写放行 / 审计脱敏
+#   - guard 守卫：段首解析 / 拆分选项 / 大小写 / 凭据读 / 审计脱敏
 #   - check-docs current_cr 空值不回落候选、缺字段才回退（CR-008）
 #   - find_latest_report 按 mtime 取最新 -rN（CR-008）
 #
@@ -930,6 +930,41 @@ else
   fail "worktree remove --force（rc=$wt_force_rc out=$(printf '%s' "$wt_left" | tr '\n' ' ' | head -c 160)）"
 fi
 
+# ---- 47b. worktree cherry-pick 补丁等价 / 目录缺失清理 ----
+bash "$wt_script" create T-910 --project-root "$wt_proj" --root "$wt_root" >/dev/null 2>&1
+wt_p910="$(bash "$wt_script" path T-910 --project-root "$wt_proj")"
+printf 'c\n' > "$wt_p910/c.txt"
+git -C "$wt_p910" add c.txt >/dev/null 2>&1
+git -C "$wt_p910" commit -q -m t910 >/dev/null 2>&1
+wt_h910="$(git -C "$wt_p910" rev-parse HEAD)"
+GIT_COMMITTER_DATE="2030-01-01T00:00:00+0000" git -C "$wt_proj" cherry-pick "$wt_h910" >/dev/null 2>&1
+git -C "$wt_proj" merge-base --is-ancestor refs/heads/wt/T-910 main 2>/dev/null
+wt_cp_anc=$?
+bash "$wt_script" remove T-910 --project-root "$wt_proj" >/dev/null 2>&1
+
+bash "$wt_script" create T-911 --project-root "$wt_proj" --root "$wt_root" >/dev/null 2>&1
+wt_p911="$(bash "$wt_script" path T-911 --project-root "$wt_proj")"
+printf 'd\n' > "$wt_p911/d.txt"
+git -C "$wt_p911" add d.txt >/dev/null 2>&1
+git -C "$wt_p911" commit -q -m t911 >/dev/null 2>&1
+wt_h911="$(git -C "$wt_p911" rev-parse HEAD)"
+GIT_COMMITTER_DATE="2030-01-02T00:00:00+0000" git -C "$wt_proj" cherry-pick "$wt_h911" >/dev/null 2>&1
+bash "$wt_script" cleanup --project-root "$wt_proj" >/dev/null 2>&1
+
+bash "$wt_script" create T-912 --project-root "$wt_proj" --root "$wt_root" >/dev/null 2>&1
+rm -rf "$wt_root/T-912"
+bash "$wt_script" cleanup --project-root "$wt_proj" >/dev/null 2>&1
+
+if [ "$wt_cp_anc" -ne 0 ] \
+  && ! git -C "$wt_proj" show-ref --verify --quiet refs/heads/wt/T-910 \
+  && ! git -C "$wt_proj" show-ref --verify --quiet refs/heads/wt/T-911 \
+  && ! git -C "$wt_proj" show-ref --verify --quiet refs/heads/wt/T-912 \
+  && ! git -C "$wt_proj" worktree list 2>/dev/null | grep -q 'T-912'; then
+  pass "worktree cherry-pick 补丁等价与目录缺失清理"
+else
+  fail "worktree cherry-pick/缺失目录（anc=$wt_cp_anc）"
+fi
+
 # ---- 48. guard 守卫：拦截 / 询问 / 放行 / 审计脱敏 ----
 guard_sh="$repo_root/configs/claude/hooks/guard.sh"
 guard_py="$repo_root/configs/claude/hooks/guard.py"
@@ -955,7 +990,22 @@ else
   g_proj="$(guard_run '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Edit","tool_input":{"file_path":"/tmp/p/.claude/settings.json"}}')"
   g_bad="$(guard_run 'not json')"
   g_bad_rc=$?
+  g_word="$(guard_run '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git commit -m \"fix: reboot loop\""}}')"
+  g_upper="$(guard_run '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{"file_path":"/tmp/p/.ENV"}}')"
+  g_cred="$(guard_run '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{"file_path":"/tmp/p/credentials.json"}}')"
+  g_sep_deny=0
+  g_sep_total=0
+  for g_cmd in 'rm -r -f /' 'rm --recursive --force /' 'git clean -d -f' 'git clean --force -d' \
+    'for f in a; do rm -rf /; done' 'xargs rm -rf /' '$(rm -rf /)'; do
+    g_sep_total=$((g_sep_total + 1))
+    g_payload="$(printf '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"%s"}}' "$g_cmd")"
+    if guard_run "$g_payload" | grep -q '"permissionDecision": "deny"'; then
+      g_sep_deny=$((g_sep_deny + 1))
+    fi
+  done
+  g_nested="$(guard_run '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"bash -c \"rm -rf /\""}}')"
   guard_run '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"export API_KEY=supersecret123"}}' >/dev/null
+  guard_run '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"curl -H \"Authorization: Bearer sk-selftest-secret\" https://x"}}' >/dev/null
 
   if printf '%s' "$g_rm" | grep -q '"permissionDecision": "deny"' \
     && printf '%s' "$g_push" | grep -q '"permissionDecision": "deny"' \
@@ -963,12 +1013,17 @@ else
     && printf '%s' "$g_read" | grep -q '"permissionDecision": "ask"' \
     && printf '%s' "$g_cfg" | grep -q '"permissionDecision": "deny"' \
     && [ -z "$g_proj" ] && [ -z "$g_src" ] && [ -z "$g_bad" ] && [ "$g_bad_rc" -eq 0 ] \
+    && [ -z "$g_word" ] && [ "$g_sep_deny" -eq "$g_sep_total" ] \
+    && printf '%s' "$g_nested" | grep -q '"permissionDecision": "deny"' \
+    && printf '%s' "$g_upper" | grep -q '"permissionDecision": "ask"' \
+    && printf '%s' "$g_cred" | grep -q '"permissionDecision": "deny"' \
     && grep -qF 'API_KEY=***' "$guard_audit" \
     && ! grep -qF 'supersecret123' "$guard_audit" \
+    && ! grep -qF 'sk-selftest-secret' "$guard_audit" \
     && grep -qF '"category": "parse_error"' "$guard_audit"; then
-    pass "guard 守卫：高危 deny / .env 读 ask / 普通写放行 / 审计脱敏"
+    pass "guard 守卫：高危 deny / 拆分选项 / 文本不误伤 / 大小写 / 审计脱敏"
   else
-    fail "guard 守卫（rm=$(printf '%s' "$g_rm" | head -c 80) read=$(printf '%s' "$g_read" | head -c 80)）"
+    fail "guard 守卫（rm=$(printf '%s' "$g_rm" | head -c 80) sep=$g_sep_deny/$g_sep_total word=$(printf '%s' "$g_word" | head -c 40)）"
   fi
 fi
 
@@ -1003,6 +1058,7 @@ cp_warn="$(bash "$cpk" "$cp_docs" --task T-001 --budget 5 2>&1 >/dev/null)"
 cp_outfile="$sandbox/pack.md"
 bash "$cpk" "$cp_docs" --task T-001 --out "$cp_outfile" >/dev/null 2>&1
 cp_missing="$(bash "$cpk" "$cp_docs" --task T-999 2>/dev/null)"
+cp_notask="$(bash "$cpk" "$cp_docs" 2>/dev/null)"
 
 if printf '%s' "$cp_out" | grep -qF 'L1 工作记忆' \
   && printf '%s' "$cp_out" | grep -qF '### T-001 登录接口' \
@@ -1012,7 +1068,9 @@ if printf '%s' "$cp_out" | grep -qF 'L1 工作记忆' \
   && printf '%s' "$cp_out" | grep -qF '信封：A1w' \
   && printf '%s' "$cp_warn" | grep -qF 'WARN' \
   && [ -s "$cp_outfile" ] && grep -qF 'Context Pack' "$cp_outfile" \
-  && printf '%s' "$cp_missing" | grep -qF '未找到 T-999'; then
+  && printf '%s' "$cp_missing" | grep -qF '未找到 T-999' \
+  && printf '%s' "$cp_notask" | grep -qF '未指定 --task' \
+  && ! printf '%s' "$cp_notask" | grep -qF '未找到 CR-001'; then
   pass "context-pack 四层切片 / 摘要 / 信封 / 预算 / 落盘 / 缺任务"
 else
   fail "context-pack（sections=$(printf '%s' "$cp_out" | grep -c '^## ') warn=$(printf '%s' "$cp_warn" | head -c 80)）"

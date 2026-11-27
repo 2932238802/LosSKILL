@@ -119,6 +119,16 @@ find_path_for_branch() {
   worktree_records | awk -F'\t' -v b="refs/heads/$1" '$2 == b { print $1; exit }'
 }
 
+# 分支是否已进基线：先看祖先关系，再用 git cherry 识别 cherry-pick 的补丁等价
+branch_merged() {
+  local br="$1" base="$2" out
+  [ -n "$base" ] || return 1
+  git -C "$repo_root" merge-base --is-ancestor "$br" "$base" 2>/dev/null && return 0
+  out="$(git -C "$repo_root" cherry "$base" "$br" 2>/dev/null)" || return 1
+  [ -n "$out" ] || return 0
+  ! printf '%s\n' "$out" | grep -q '^+'
+}
+
 create_wt() {
   local target existing base_ref
   existing="$(find_path_for_branch "$branch")"
@@ -185,7 +195,7 @@ path_wt() {
 }
 
 remove_wt() {
-  local p
+  local p base_ref
   p="$(find_path_for_branch "$branch")"
   [ -n "$p" ] || conflict "找不到 $task 的 worktree（分支 $branch）"
 
@@ -207,10 +217,13 @@ remove_wt() {
     echo "[ok] worktree 已移除，保留分支 $branch"
     return 0
   fi
+  base_ref="$(git -C "$repo_root" symbolic-ref --short -q HEAD || true)"
   if [ "$force" -eq 1 ]; then
     git -C "$repo_root" branch -D "$branch" >/dev/null && echo "[ok] worktree 与分支已移除：$task"
-  elif git -C "$repo_root" branch -d "$branch" >/dev/null 2>&1; then
-    echo "[ok] worktree 与分支已移除：$task"
+  elif branch_merged "$branch" "$base_ref"; then
+    git -C "$repo_root" branch -D "$branch" >/dev/null 2>&1 \
+      && echo "[ok] worktree 与分支已移除：$task" \
+      || echo "[warn] 分支删除失败：$branch" >&2
   else
     echo "[warn] worktree 已移除，但分支 $branch 未合入基线，已保留；确认后 git branch -D $branch" >&2
   fi
@@ -240,7 +253,7 @@ cleanup_wt() {
       echo "[skip] $name：有未提交改动（$path）"
       continue
     fi
-    if [ "$force" -ne 1 ] && ! git -C "$repo_root" merge-base --is-ancestor "$br" "$base_ref" 2>/dev/null; then
+    if [ "$force" -ne 1 ] && ! branch_merged "$br" "$base_ref"; then
       echo "[skip] $name：未合入 $base_ref"
       continue
     fi
@@ -259,8 +272,13 @@ cleanup_wt() {
         git -C "$repo_root" worktree remove "$path" \
           || { echo "[warn] 移除失败：$path" >&2; continue; }
       fi
+    else
+      git -C "$repo_root" worktree prune >/dev/null 2>&1
     fi
-    git -C "$repo_root" branch -D "$name" >/dev/null 2>&1
+    if ! git -C "$repo_root" branch -D "$name" >/dev/null 2>&1; then
+      echo "[warn] 分支删除失败：$name" >&2
+      continue
+    fi
     echo "[ok] 已清理 $name"
     acted=$((acted + 1))
   done <<< "$records"
