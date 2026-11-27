@@ -144,6 +144,8 @@ G4 是成本最高的门禁，按改动风险选择，不默认全量启动：
 
 **适用条件（全部满足）**：单文件或 ≤ 3 个文件；不改接口 / 数据模型 / 鉴权 / 依赖 / 构建配置；不新增文档路径；风险低。
 
+**先用脚本判定**：`$LOSSKILL_HOME/scripts/route-change.sh --project-root <项目根>` 输出 S 才走本通道；输出 M/L 或拿不准时按完整流程，不得自行放宽。
+
 **流程**：
 
 ```
@@ -178,6 +180,16 @@ G0 一行记录（问题 + 范围）→ G1-lite（1 个 CR / R / AC / T，用户
 【报告】<落盘路径>
 ```
 
+**优先用脚本生成简报**（省去手工拼接字段；缺项写「待确认」，不编造）：
+
+```bash
+$LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --check
+$LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role review --task T-xxx
+$LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --preheat   # G1 前 A0 调研
+```
+
+**报告骨架用脚本生成**：`$LOSSKILL_HOME/scripts/new-report.sh <文档根目录> --role dev --task T-xxx`（S 通道加 `--light`）。脚本拒绝覆盖已有报告。
+
 一次派发一个**阶段**；同一阶段内可以把并行组一次派给多个子代理（见 `references/07-speed.md`）。等该组返回并核对报告后，再做合流检查，然后进入下一阶段。返工时把报告路径与编号原样传回，不要重写证据链。同一 CR 内 Dev/Steward 复用同一会话；Review 跨 CR 新建会话。
 
 ## 4. 主会话（Doc）只做这些
@@ -187,6 +199,7 @@ G0 一行记录（问题 + 范围）→ G1-lite（1 个 CR / R / AC / T，用户
 - G1 前运行 `$LOSSKILL_HOME/scripts/check-docs.sh <文档根目录> --gate g1`，把退出码与关键行写进 G1 摘要；非 0 不得派发。
 - G3 通过且 Review 已记 A1c 后，按 §2.1 执行本次 commit；提交信息先经用户确认。主会话只做提交，不改业务代码。
 - 每次接手先跑 `$LOSSKILL_HOME/scripts/workflow-status.sh <文档根目录> --project-root <项目根>`，按输出的门禁与下一步行动，不凭记忆推断阶段。
+- 派单前用 `dispatch.sh` 生成简报；改动分级用 `route-change.sh`；报告骨架用 `new-report.sh`。三者只读状态或只新建报告，不替代门禁与用户确认。
 - 核对执行角色的报告是否包含：变更清单、逐条 AC 证据、命令输出、回归、发布/回滚、偏差、交接块。
 - 更新 `STATUS.md` 的当前 CR、门禁、通道/并行组、任务状态、阻塞、下一步、报告链接、记录根、G3 接受。
 - 如实转达结论；不替执行角色补充未验证的结论。

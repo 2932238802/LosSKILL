@@ -48,6 +48,9 @@ L 重活（跨模块/数据/权限/发布）→ 先出 2–3 方案与回滚 →
 ./scripts/check-docs.sh <项目>/LosAngelousDocs --gate g1  # 文档树 + G1 门禁检查（g1–g4、g2.5/g3.5）
 ./scripts/workflow-status.sh <项目>/LosAngelousDocs --project-root <项目> --check  # 当前门禁与下一步
 ./scripts/finish-report.sh --report <报告> --project-root <项目>  # 解析报告头，写 WORKLOG + AUTH(A1c/A2)；--backfill 回填 commit
+./scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --check  # 生成派单简报（--preheat 为 G1 前 A0 调研）
+./scripts/route-change.sh --project-root <项目>                  # 改动分级与门禁路由（S / 完整流程、G4、A2/A3）
+./scripts/new-report.sh <文档根目录> --role dev --task T-xxx     # 生成报告骨架并预填 report-meta（--light 为 S 通道）
 ./scripts/render-dev-workflow.sh --check       # 校验共享块渲染与 prompts 副本
 ./scripts/sync-skills.sh --dry-run            # 预览同步
 ./scripts/sync-skills.sh --link --force       # 软链接到 ~/.claude/skills

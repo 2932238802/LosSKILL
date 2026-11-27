@@ -114,6 +114,17 @@ CR 成功指标 → R/AC → Dev 逐条实现并验证 → Review 逐条判定 �
 
 > 提交时序固定：Dev 不 commit（A1w 记 WORKLOG）→ Review 在 G3 结论后批准 A1c → 主会话执行 commit 并用 `finish-report.sh --backfill` 回填 hash → push 属 A2，由 Steward 批准。用户明确要求 Dev 自行提交时，A1c 改由 Steward 记账。
 
+### 自动化脚本（减少手工拼接）
+
+| 场景 | 命令 |
+|---|---|
+| 生成派单简报 | `$LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev\|review\|meta --task T-xxx [--check]` |
+| G1 前只读调研简报 | `$LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --preheat` |
+| 判断走 S 还是完整流程 | `$LOSSKILL_HOME/scripts/route-change.sh --project-root <项目根> [--staged]` |
+| 生成报告骨架 | `$LOSSKILL_HOME/scripts/new-report.sh <文档根目录> --role dev --task T-xxx [--light]` |
+
+三者都不替代门禁：`route-change.sh` 只给建议，拿不准按完整流程；`dispatch.sh` 只读状态、缺项写「待确认」；`new-report.sh` 只新建报告，已存在时拒绝覆盖。
+
 ### 一个需求到来时的完整链路
 
 ```

@@ -38,7 +38,7 @@
 ### 2.2 步骤
 
 1. 主会话读 `04-tasks.md`，按「文件 / 模块」把 T 分组，画出并行组。
-2. 对每组确认文件不相交；把结果写进 `STATUS.md`：
+2. 对每组确认文件不相交；可用 `$LOSSKILL_HOME/scripts/route-change.sh --files "<本组文件>"` 复核风险与文件数。把结果写进 `STATUS.md`：
    ```markdown
    - 并行组：PG-1 = T-001 / T-003 / T-005（文件不相交）；PG-2 = T-002（依赖 T-001）
    ```
@@ -56,7 +56,8 @@
 
 ### 2.4 并行派单模板
 
-在 `SKILL.md` §3 的简报基础上增加两行：
+在 `SKILL.md` §3 的简报基础上增加两行；也可直接用
+`$LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --parallel PG-1` 生成整份简报：
 
 ```text
 【并行组】PG-1（T-001 / T-003 / T-005；文件不相交，单独报告）

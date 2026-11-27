@@ -109,6 +109,16 @@ if [ -x "$render_script" ]; then
     fi
 fi
 
+# ---- dev-workflow 引用的 scripts/*.sh 必须存在（防脚本改名后文档漂移） ----
+missing_scripts=""
+while IFS= read -r ref; do
+    [ -z "$ref" ] && continue
+    [ -f "$repo_root/$ref" ] || missing_scripts="$missing_scripts $ref"
+done < <(grep -rhoE 'scripts/[A-Za-z0-9._-]+\.sh' "$skills_root/dev-workflow" 2>/dev/null | sort -u)
+if [ -n "$missing_scripts" ]; then
+    err "dev-workflow 引用了不存在的脚本：$missing_scripts"
+fi
+
 echo "Checked $checked skill(s) under $skills_root"
 echo
 [ "$warnings" -gt 0 ] && echo "WARNINGS ($warnings)"

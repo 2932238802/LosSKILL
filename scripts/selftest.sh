@@ -10,6 +10,7 @@
 #   - init-docs 骨架生成与幂等（不覆盖已有文件）
 #   - check-docs 树契约 / G1 门禁 / 未登记路径 / 报告命名 / 拆分目录
 #   - workflow-status 按当前 CR 选信封 / 无活动 CR（CR-008）
+#   - dispatch / route-change / new-report 的简报、分级与报告骨架
 #   - check-docs current_cr 空值不回落候选、缺字段才回退（CR-008）
 #   - find_latest_report 按 mtime 取最新 -rN（CR-008）
 #
@@ -268,16 +269,19 @@ else
   fail "python3 与 realpath 都无（rc=$rcQ）"
 fi
 
-# ---- 11. usage 完整性（12 个脚本 -h） ----
+# ---- 11. usage 完整性（15 个脚本 -h） ----
 usage_scripts=(
   "$repo_root/scripts/bootstrap-project.sh"
   "$repo_root/scripts/check-docs.sh"
+  "$repo_root/scripts/dispatch.sh"
   "$repo_root/scripts/finish-report.sh"
   "$repo_root/scripts/init-docs.sh"
   "$repo_root/scripts/install-claude-config.sh"
   "$repo_root/scripts/install-git-hooks.sh"
   "$repo_root/scripts/install-vscode-config.sh"
+  "$repo_root/scripts/new-report.sh"
   "$repo_root/scripts/new-skill.sh"
+  "$repo_root/scripts/route-change.sh"
   "$repo_root/scripts/sync-skills.sh"
   "$repo_root/scripts/worklog.sh"
   "$repo_root/scripts/workflow-status.sh"
@@ -293,12 +297,18 @@ done
 fin_h="$("$repo_root/scripts/finish-report.sh" -h 2>/dev/null)"
 wlog_h="$("$repo_root/scripts/worklog.sh" -h 2>/dev/null)"
 ws_h="$("$repo_root/scripts/workflow-status.sh" -h 2>/dev/null)"
+dsp_h="$("$repo_root/scripts/dispatch.sh" -h 2>/dev/null)"
+rch_h="$("$repo_root/scripts/route-change.sh" -h 2>/dev/null)"
+nrp_h="$("$repo_root/scripts/new-report.sh" -h 2>/dev/null)"
 if [ -z "$usage_bad" ] \
   && printf '%s' "$fin_h" | grep -q -- '--backfill' \
   && printf '%s' "$fin_h" | grep -q -- '--project-root' \
   && printf '%s' "$wlog_h" | grep -q -- '--time' \
-  && printf '%s' "$ws_h" | grep -q -- '--check'; then
-  pass "usage 完整性（12 个脚本 -h 且关键选项齐全）"
+  && printf '%s' "$ws_h" | grep -q -- '--check' \
+  && printf '%s' "$dsp_h" | grep -q -- '--preheat' \
+  && printf '%s' "$rch_h" | grep -q -- '--files' \
+  && printf '%s' "$nrp_h" | grep -q -- '--light'; then
+  pass "usage 完整性（15 个脚本 -h 且关键选项齐全）"
 else
   fail "usage 完整性（问题：${usage_bad:-关键选项缺失}）"
 fi
@@ -703,6 +713,127 @@ if [ "$rc_lr_base" -eq 0 ] && ! grep -q '缺少合法结论' "$work/lr-base.out"
   pass "check-docs G3 无 -rN 时取唯一报告"
 else
   fail "check-docs 无 rN 报告（rc=$rc_lr_base）：$(tr '\n' ' ' < "$work/lr-base.out")"
+fi
+
+# ---- 37. dispatch 生成简报并提取任务/信封 ----
+dsp_script="$repo_root/scripts/dispatch.sh"
+d_docs="$work/dispatch-docs"
+d_proj="$work/dispatch-proj"
+mkdir -p "$d_docs/reports" "$d_proj"
+cat > "$d_docs/STATUS.md" <<'EOF'
+# STATUS
+
+- 当前 CR：CR-008
+- 当前门禁：G2
+- G1 已确认：是
+- 并行组：PG-1 = T-012
+EOF
+cat > "$d_docs/04-tasks.md" <<'EOF'
+## T-012 实现限流（状态：TODO）
+
+- 规模：M
+- 验证方式：
+  - `cargo test`
+- 涉及文件/模块：`src/api/`
+EOF
+cat > "$d_proj/PROJECT_BRAIN.md" <<'EOF'
+# PROJECT_BRAIN
+> 状态：L2 已验证
+EOF
+cat > "$d_proj/AUTHORIZATIONS.md" <<'EOF'
+## 范围信封（CR-008）
+policy: POLICY-CR-008
+expires: 2026-12-03
+max_commits: 2
+EOF
+dsp_out="$(bash "$dsp_script" "$d_docs" --role dev --task T-012 --project-root "$d_proj" 2>&1)"
+dsp_rc=$?
+if [ "$dsp_rc" -eq 0 ] \
+  && printf '%s' "$dsp_out" | grep -qF '【项目路径】' \
+  && printf '%s' "$dsp_out" | grep -qF 'CR-008' \
+  && printf '%s' "$dsp_out" | grep -qF 'T-012' \
+  && printf '%s' "$dsp_out" | grep -qF 'POLICY-CR-008' \
+  && printf '%s' "$dsp_out" | grep -qF '规模 M' \
+  && printf '%s' "$dsp_out" | grep -qF 'cargo test' \
+  && printf '%s' "$dsp_out" | grep -qF '主模型' \
+  && printf '%s' "$dsp_out" | grep -qF 'reports/dev-'; then
+  pass "dispatch 生成简报（CR/T/信封/任务字段/模型/报告路径）"
+else
+  fail "dispatch 简报（rc=$dsp_rc）：$(printf '%s' "$dsp_out" | tr '\n' ' ' | head -c 300)"
+fi
+
+# ---- 38. dispatch 缺大脑标缺失、无活动 CR 不声称已确认 ----
+d2_docs="$work/dispatch2-docs"
+d2_proj="$work/dispatch2-proj"
+mkdir -p "$d2_docs" "$d2_proj"
+printf '# STATUS\n\n- 当前 CR：无\n- 当前门禁：G0\n- G1 已确认：否\n' > "$d2_docs/STATUS.md"
+dsp2_out="$(bash "$dsp_script" "$d2_docs" --role dev --task T-099 --project-root "$d2_proj" 2>&1)"
+if printf '%s' "$dsp2_out" | grep -qF '【项目大脑】缺失' \
+  && printf '%s' "$dsp2_out" | grep -qF '无活动 CR' \
+  && ! printf '%s' "$dsp2_out" | grep -qF '用户已确认 G1'; then
+  pass "dispatch 缺大脑/无活动 CR 时不编造授权"
+else
+  fail "dispatch 缺大脑/无 CR（out=$(printf '%s' "$dsp2_out" | tr '\n' ' ' | head -c 300)）"
+fi
+
+# ---- 39. dispatch --preheat 只读 ----
+dsp3_out="$(bash "$dsp_script" "$d_docs" --role dev --task T-012 --project-root "$d_proj" --preheat 2>&1)"
+if printf '%s' "$dsp3_out" | grep -qF 'A0 只读调研' \
+  && printf '%s' "$dsp3_out" | grep -qF '不写代码' \
+  && printf '%s' "$dsp3_out" | grep -qF '快模型'; then
+  pass "dispatch --preheat 生成 A0 调研简报"
+else
+  fail "dispatch --preheat（out=$(printf '%s' "$dsp3_out" | tr '\n' ' ' | head -c 300)）"
+fi
+
+# ---- 40. route-change 分级路由 ----
+rch_script="$repo_root/scripts/route-change.sh"
+r_docs_out="$(bash "$rch_script" --files "LosAngelousDocs/01-requirements.md AGENTS.md")"
+r_src_out="$(bash "$rch_script" --files "src/a.ts src/b.ts src/c.ts src/d.ts")"
+r_auth_out="$(bash "$rch_script" --files "migrations/001.sql")"
+r_dep_out="$(bash "$rch_script" --files "package.json")"
+if printf '%s' "$r_docs_out" | grep -qF '分级：S' \
+  && printf '%s' "$r_docs_out" | grep -qF '可豁免' \
+  && printf '%s' "$r_src_out" | grep -qF '分级：M' \
+  && printf '%s' "$r_src_out" | grep -qF '完整流程' \
+  && printf '%s' "$r_auth_out" | grep -qF '分级：L' \
+  && printf '%s' "$r_auth_out" | grep -qF 'A3' \
+  && printf '%s' "$r_auth_out" | grep -qF '必须启动' \
+  && printf '%s' "$r_dep_out" | grep -qF 'A2'; then
+  pass "route-change 分级（文档 S / 4 文件 M / 迁移 L+A3 / 依赖 A2）"
+else
+  fail "route-change 分级（docs=$(printf '%s' "$r_docs_out" | tr '\n' ' ' | head -c 120)）"
+fi
+
+# ---- 41. new-report 生成/拒绝覆盖/--light ----
+nrp_script="$repo_root/scripts/new-report.sh"
+nr_task="T-777"
+nr_path="$docs_sb/reports/dev-$(date +%Y-%m-%d)-$nr_task.md"
+bash "$nrp_script" "$docs_sb" --role dev --task "$nr_task" >/dev/null 2>&1
+nr_rc=$?
+bash "$nrp_script" "$docs_sb" --role dev --task "$nr_task" >/dev/null 2>&1
+nr_rc2=$?
+nr_light="T-778"
+bash "$nrp_script" "$docs_sb" --role dev --task "$nr_light" --light >/dev/null 2>&1
+nr_light_path="$docs_sb/reports/dev-$(date +%Y-%m-%d)-$nr_light.md"
+light_sections="$(grep -c '^## ' "$nr_light_path" 2>/dev/null || echo 0)"
+if [ "$nr_rc" -eq 0 ] && [ -f "$nr_path" ] \
+  && grep -qF 'role: dev' "$nr_path" && grep -qF 'cr: CR-001' "$nr_path" \
+  && [ "$nr_rc2" -ne 0 ] && [ "$light_sections" -eq 4 ]; then
+  pass "new-report 生成/拒绝覆盖/--light 精简"
+else
+  fail "new-report（rc=$nr_rc rc2=$nr_rc2 light=$light_sections path=$nr_path）"
+fi
+
+# ---- 42. new-report 骨架可被 finish-report 解析 ----
+sed -i 's/^action: 待填写/action: 骨架联调/' "$nr_path"
+fr_out="$("$repo_root/scripts/finish-report.sh" --report "$nr_path" --worklog "$work/wl-nr.md" --no-auth --dry-run 2>&1)"
+fr_rc=$?
+if [ "$fr_rc" -eq 0 ] && printf '%s' "$fr_out" | grep -q 'WORKLOG (dry-run)' \
+  && printf '%s' "$fr_out" | grep -qF 'CR-001'; then
+  pass "new-report 骨架可被 finish-report 解析"
+else
+  fail "new-report 骨架联调（rc=$fr_rc）：$fr_out"
 fi
 
 # ---- 汇总 ----
