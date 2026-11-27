@@ -64,10 +64,10 @@ install_file "$src_root/settings.json"                "$dst_root/settings.json" 
 install_file "$src_root/statusline.py"                "$dst_root/statusline.py"                755 "statusline.py"
 install_file "$src_root/themes/catppuccin-mocha.json" "$dst_root/themes/catppuccin-mocha.json" 644 "themes/catppuccin-mocha.json"
 
-for f in notify.sh toast.ps1 toastd.ps1 README-toast.md; do
+for f in notify.sh toast.ps1 toastd.ps1 README-toast.md guard.sh guard.py README-guard.md; do
   [ -f "$src_root/hooks/$f" ] || continue
   mode=644
-  [ "$f" = "notify.sh" ] && mode=755
+  case "$f" in notify.sh|guard.sh) mode=755 ;; esac
   install_file "$src_root/hooks/$f" "$dst_root/hooks/$f" "$mode" "hooks/$f"
 done
 

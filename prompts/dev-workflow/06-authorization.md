@@ -223,7 +223,7 @@ G4  Steward 审计台账；push 等 A2 由 Steward 批准；A3 回到用户
   ```
 
   允许 `git commit` 只减少弹窗，不等于绕过授权：A1c 仍要 Review 记账。不要允许 push / deploy / rm。
-- **Hook 层（可选）**：`PreToolUse` hook 可拦截高危命令（`rm -rf`、`git push --force`、`deploy/*`）并要求人工确认或直接拒绝；先上协议与台账，稳定后再加 hook。
+- **Hook 层（已实现，可按项目启用）**：`configs/claude/hooks/guard.sh` + `guard.py` 在 `PreToolUse` 拦截 `rm -rf` 根/家目录、force push、`git reset --hard`、`git clean -f`、写 `.env`/私钥、改写 `.git/hooks` 与 `~/.claude/settings*.json`、疑似密钥外传；读 `.env` 改为询问。每次命中写 JSONL 审计（默认 `~/.claude/audit/losskill-guard.jsonl`，可用 `LOSSKILL_AUDIT_LOG` 覆盖）。部署：`./scripts/install-claude-config.sh`。它是**第二道拦截**，不替代宿主权限与 A3 人工确认；规则见 `configs/claude/hooks/README-guard.md`。
 - **审计**：G4 检查台账是否覆盖本轮所有 A1c/A2，以及 WORKLOG 是否覆盖 A1w、G2.5、G3.5 与 G3 接受；缺失记为流程缺陷（P1）。
 
 ## 7. 撤销与过期

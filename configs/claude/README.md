@@ -14,9 +14,11 @@ CLAUDE_CONFIG_DIR=/tmp/cc-test ./scripts/install-claude-config.sh   # 试装到�
 
 | 文件 | 作用 |
 |---|---|
-| `settings.json` | 权限、模型、通知 hook、状态栏、主题 |
+| `settings.json` | 权限、模型、PreToolUse 守卫、通知 hook、状态栏、主题 |
 | `statusline.py` | 状态栏：模型 · 目录 · git · 上下文 · 花费 |
 | `themes/catppuccin-mocha.json` | 自定义主题 |
+| `hooks/guard.sh` / `hooks/guard.py` | PreToolUse 守卫：拦截高危命令与敏感文件，写 JSONL 审计 |
+| `hooks/README-guard.md` | 守卫规则、审计字段与已知边界 |
 | `hooks/notify.sh` | WSL → Windows Toast 通知（队列 + 常驻守护进程） |
 | `hooks/toast.ps1` | 单条 Toast 直连（回退方案） |
 | `hooks/toastd.ps1` | Toast 守护进程，监听队列目录 |
@@ -32,7 +34,8 @@ CLAUDE_CONFIG_DIR=/tmp/cc-test ./scripts/install-claude-config.sh   # 试装到�
    - Windows：给 toastd 设置同名环境变量，或直接改 `toastd.ps1` 里的 `D:\Temp\claude-toast`
    `notify.sh` 与 `toastd.ps1` 都读取 `CLAUDE_TOAST_DIR`；但 WSL 的环境变量默认不会传进 Windows 进程，所以两侧都要设。
 3. **Windows 原生环境**：`settings.json` 和 `notify.sh` 是 WSL 方案；`install.ps1` 在 Windows 上只部署主题与 agents，不覆盖 settings/hooks，避免通知命令指向不存在的 bash。
+4. **守卫依赖 Python 3**：优先 `py -3`，其次 `python3`；都没有时守卫降级放行并记 `guard-unavailable`。审计默认写 `~/.claude/audit/losskill-guard.jsonl`（可用 `LOSSKILL_AUDIT_LOG` 覆盖）。Windows 下确认 `bash ~/.claude/hooks/guard.sh` 可执行。
 
 ## 不备份的东西
 
-`history.jsonl`、`projects/`、`sessions/`、`file-history/`、`plugins/`、`shell-snapshots/` 属于会话数据或本机缓存，不进仓库；`settings.local.json` 含项目级授权，继续由全局 gitignore 忽略。
+`history.jsonl`、`projects/`、`sessions/`、`file-history/`、`plugins/`、`shell-snapshots/` 属于会话数据或本机缓存，不进仓库；`settings.local.json` 含项目级授权，继续由全局 gitignore 忽略；`audit/losskill-guard.jsonl` 是本机守卫审计，不备份。

@@ -11,6 +11,8 @@
 #   - check-docs 树契约 / G1 门禁 / 未登记路径 / 报告命名 / 拆分目录
 #   - workflow-status 按当前 CR 选信封 / 无活动 CR（CR-008）
 #   - dispatch / route-change / new-report 的简报、分级与报告骨架
+#   - worktree 创建/幂等/清理、脏工作区与未合入分支保护
+#   - guard 守卫：高危 deny / .env 读 ask / 普通写放行 / 审计脱敏
 #   - check-docs current_cr 空值不回落候选、缺字段才回退（CR-008）
 #   - find_latest_report 按 mtime 取最新 -rN（CR-008）
 #
@@ -922,6 +924,48 @@ if [ "$wt_force_rc" -eq 0 ] && printf '%s' "$wt_left" | grep -qF '无 wt/* workt
   pass "worktree remove --force 清理未合入分支"
 else
   fail "worktree remove --force（rc=$wt_force_rc out=$(printf '%s' "$wt_left" | tr '\n' ' ' | head -c 160)）"
+fi
+
+# ---- 48. guard 守卫：拦截 / 询问 / 放行 / 审计脱敏 ----
+guard_sh="$repo_root/configs/claude/hooks/guard.sh"
+guard_py="$repo_root/configs/claude/hooks/guard.py"
+guard_python=""
+if command -v py >/dev/null 2>&1 && py -3 -c 'import json' >/dev/null 2>&1; then
+  guard_python="py -3"
+elif command -v python3 >/dev/null 2>&1 && python3 -c 'import json' >/dev/null 2>&1; then
+  guard_python="python3"
+fi
+if [ -z "$guard_python" ] || [ ! -f "$guard_sh" ] || [ ! -f "$guard_py" ]; then
+  skip "guard 守卫（无 Python 3 或缺少 guard.sh/guard.py）"
+else
+  guard_audit="$sandbox/guard-audit.jsonl"
+  guard_run() {
+    printf '%s' "$1" | LOSSKILL_AUDIT_LOG="$guard_audit" bash "$guard_sh" 2>/dev/null
+  }
+  g_rm="$(guard_run '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm -rf /"}}')"
+  g_push="$(guard_run '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git push origin main --force"}}')"
+  g_env="$(guard_run '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"/tmp/p/.env","content":"X=1"}}')"
+  g_read="$(guard_run '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{"file_path":"/tmp/p/.env.local"}}')"
+  g_src="$(guard_run '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"/tmp/p/src/app.ts","content":"x"}}')"
+  g_cfg="$(guard_run "{\"session_id\":\"g\",\"cwd\":\"/tmp\",\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$HOME/.claude/settings.json\"}}")"
+  g_proj="$(guard_run '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Edit","tool_input":{"file_path":"/tmp/p/.claude/settings.json"}}')"
+  g_bad="$(guard_run 'not json')"
+  g_bad_rc=$?
+  guard_run '{"session_id":"g","cwd":"/tmp","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"export API_KEY=supersecret123"}}' >/dev/null
+
+  if printf '%s' "$g_rm" | grep -q '"permissionDecision": "deny"' \
+    && printf '%s' "$g_push" | grep -q '"permissionDecision": "deny"' \
+    && printf '%s' "$g_env" | grep -q '"permissionDecision": "deny"' \
+    && printf '%s' "$g_read" | grep -q '"permissionDecision": "ask"' \
+    && printf '%s' "$g_cfg" | grep -q '"permissionDecision": "deny"' \
+    && [ -z "$g_proj" ] && [ -z "$g_src" ] && [ -z "$g_bad" ] && [ "$g_bad_rc" -eq 0 ] \
+    && grep -qF 'API_KEY=***' "$guard_audit" \
+    && ! grep -qF 'supersecret123' "$guard_audit" \
+    && grep -qF '"category": "parse_error"' "$guard_audit"; then
+    pass "guard 守卫：高危 deny / .env 读 ask / 普通写放行 / 审计脱敏"
+  else
+    fail "guard 守卫（rm=$(printf '%s' "$g_rm" | head -c 80) read=$(printf '%s' "$g_read" | head -c 80)）"
+  fi
 fi
 
 # ---- 汇总 ----
