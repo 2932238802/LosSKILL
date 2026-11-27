@@ -5,13 +5,14 @@
 #   - worklog 追加 / 全键去重 / --time 格式 / 同秒 -2 后缀
 #   - finish-report 回填（带后缀标题）/ 幂等 / 无锚点 WARN / 不同报告不去重
 #   - 无 python3 时的相对链接（realpath 回退）/ python3 与 realpath 都无时 exit 2
-#   - usage 完整性（16 个脚本 -h，含头部插行后仍完整）
+#   - usage 完整性（17 个脚本 -h，含头部插行后仍完整）
 #   - capability_index query 空结果（T-001 回归）
 #   - init-docs 骨架生成与幂等（不覆盖已有文件）
 #   - check-docs 树契约 / G1 门禁 / 未登记路径 / 报告命名 / 拆分目录
 #   - workflow-status 按当前 CR 选信封 / 无活动 CR（CR-008）
 #   - dispatch / route-change / new-report 的简报、分级与报告骨架
 #   - worktree 创建/幂等/清理、脏工作区与未合入分支保护
+#   - context-pack 四层切片、摘要抽取、预算警告与落盘
 #   - guard 守卫：高危 deny / .env 读 ask / 普通写放行 / 审计脱敏
 #   - check-docs current_cr 空值不回落候选、缺字段才回退（CR-008）
 #   - find_latest_report 按 mtime 取最新 -rN（CR-008）
@@ -271,10 +272,11 @@ else
   fail "python3 与 realpath 都无（rc=$rcQ）"
 fi
 
-# ---- 11. usage 完整性（16 个脚本 -h） ----
+# ---- 11. usage 完整性（17 个脚本 -h） ----
 usage_scripts=(
   "$repo_root/scripts/bootstrap-project.sh"
   "$repo_root/scripts/check-docs.sh"
+  "$repo_root/scripts/context-pack.sh"
   "$repo_root/scripts/dispatch.sh"
   "$repo_root/scripts/finish-report.sh"
   "$repo_root/scripts/init-docs.sh"
@@ -304,6 +306,7 @@ dsp_h="$("$repo_root/scripts/dispatch.sh" -h 2>/dev/null)"
 rch_h="$("$repo_root/scripts/route-change.sh" -h 2>/dev/null)"
 nrp_h="$("$repo_root/scripts/new-report.sh" -h 2>/dev/null)"
 wt_h="$("$repo_root/scripts/worktree.sh" -h 2>/dev/null)"
+cpk_h="$("$repo_root/scripts/context-pack.sh" -h 2>/dev/null)"
 if [ -z "$usage_bad" ] \
   && printf '%s' "$fin_h" | grep -q -- '--backfill' \
   && printf '%s' "$fin_h" | grep -q -- '--project-root' \
@@ -312,8 +315,9 @@ if [ -z "$usage_bad" ] \
   && printf '%s' "$dsp_h" | grep -q -- '--preheat' \
   && printf '%s' "$rch_h" | grep -q -- '--files' \
   && printf '%s' "$nrp_h" | grep -q -- '--light' \
-  && printf '%s' "$wt_h" | grep -q -- '--root'; then
-  pass "usage 完整性（16 个脚本 -h 且关键选项齐全）"
+  && printf '%s' "$wt_h" | grep -q -- '--root' \
+  && printf '%s' "$cpk_h" | grep -q -- '--brain-lines'; then
+  pass "usage 完整性（17 个脚本 -h 且关键选项齐全）"
 else
   fail "usage 完整性（问题：${usage_bad:-关键选项缺失}）"
 fi
@@ -966,6 +970,52 @@ else
   else
     fail "guard 守卫（rm=$(printf '%s' "$g_rm" | head -c 80) read=$(printf '%s' "$g_read" | head -c 80)）"
   fi
+fi
+
+# ---- 49. context-pack 四层切片 / 预算 / 落盘 / 缺任务 ----
+cpk="$repo_root/scripts/context-pack.sh"
+cp_docs="$sandbox/cp-docs"
+mkdir -p "$cp_docs"
+"$repo_root/scripts/init-docs.sh" "$cp_docs" --name PackDemo >/dev/null 2>&1
+cp_today="$(date +%Y-%m-%d)"
+{
+  printf '# Pack Demo Brain\n'
+  printf '> 状态：L2 已验证 ｜ 最后验证：%s ｜ 维护：Steward\n\n' "$cp_today"
+  printf '## 1. 项目\n- 入口：src/index.ts\n'
+} > "$cp_docs/PROJECT_BRAIN.md"
+cat > "$cp_docs/04-tasks.md" <<'EOF'
+# 任务
+
+### T-001 登录接口
+- 规模：M
+- AC：AC-001-1 登录成功返回 token
+EOF
+sed -i 's/- 当前 CR：.*/- 当前 CR：CR-001/; s/- 当前门禁：.*/- 当前门禁：G2/; s/- G1 已确认：.*/- G1 已确认：是/' "$cp_docs/STATUS.md"
+{
+  printf '\n## 结论\n通过，AC-001-1 已验证。\n\n'
+  printf '## 上下文增量\n- 触及模块：auth\n'
+} > "$cp_docs/reports/dev-$cp_today-T-001.md"
+printf '# WORKLOG\n\n| ID | 时间 | 角色 | 门禁 | CR | T | 做了什么 | 报告 | Commit | AUTH | 状态 |\n|---|---|---|---|---|---|---|---|---|---|---|\n| LOG-20260101-000000 | 01-01 | dev | G2 | CR-001 | T-001 | 实现登录 | r.md | - | - | 完成 |\n' > "$cp_docs/WORKLOG.md"
+printf '# AUTH\n\n## AUTH-1 CR-001\npolicy: A1w\nexpires: 2026-12-31\nmax_commits: 3\n' > "$cp_docs/AUTHORIZATIONS.md"
+
+cp_out="$(bash "$cpk" "$cp_docs" --task T-001 --budget 400 2>/dev/null)"
+cp_warn="$(bash "$cpk" "$cp_docs" --task T-001 --budget 5 2>&1 >/dev/null)"
+cp_outfile="$sandbox/pack.md"
+bash "$cpk" "$cp_docs" --task T-001 --out "$cp_outfile" >/dev/null 2>&1
+cp_missing="$(bash "$cpk" "$cp_docs" --task T-999 2>/dev/null)"
+
+if printf '%s' "$cp_out" | grep -qF 'L1 工作记忆' \
+  && printf '%s' "$cp_out" | grep -qF '### T-001 登录接口' \
+  && printf '%s' "$cp_out" | grep -qF '## 结论' \
+  && printf '%s' "$cp_out" | grep -qF '## 上下文增量' \
+  && printf '%s' "$cp_out" | grep -qF 'LOG-20260101-000000' \
+  && printf '%s' "$cp_out" | grep -qF '信封：A1w' \
+  && printf '%s' "$cp_warn" | grep -qF 'WARN' \
+  && [ -s "$cp_outfile" ] && grep -qF 'Context Pack' "$cp_outfile" \
+  && printf '%s' "$cp_missing" | grep -qF '未找到 T-999'; then
+  pass "context-pack 四层切片 / 摘要 / 信封 / 预算 / 落盘 / 缺任务"
+else
+  fail "context-pack（sections=$(printf '%s' "$cp_out" | grep -c '^## ') warn=$(printf '%s' "$cp_warn" | head -c 80)）"
 fi
 
 # ---- 汇总 ----

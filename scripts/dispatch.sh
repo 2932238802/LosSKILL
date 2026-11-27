@@ -382,6 +382,7 @@ echo "【阅读预算】$budget"
 echo "【并行组】$parallel"
 echo "【模型】实现=主模型 / 评审=强模型 / 记账=快模型（本次：$model）"
 echo "【报告】$report_path"
+echo "【上下文包】$repo_root/scripts/context-pack.sh $doc_root --task ${task:-<T>}（可选，有界切片）"
 echo
 echo "== 生成依据 =="
 echo "- 当前 CR：${cr:-无}"

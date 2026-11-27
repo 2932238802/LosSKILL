@@ -18,7 +18,7 @@
 | 2 | [`02-dev-agent.md`](02-dev-agent.md) | **Dev Agent** | 严格按文档实现，交付可验证的代码 | 代码 + 测试 + 文档同步 + G2 开发报告 |
 | 3 | [`03-review-agent.md`](03-review-agent.md) | **Review Agent** | 独立、对抗性地审查实现与影响面 | 评审报告 + 回归结果 + G3 结论 |
 | 4 | [`04-meta-review-agent.md`](04-meta-review-agent.md) | **Meta Review Agent / Steward** | 复核文档、实现、评审、流程与结果；Steward 模式维护项目大脑 | 总审报告 + UAT/结果层 + 评分卡 + 上下文增量合并 |
-| 5 | [`05-context-protocol.md`](05-context-protocol.md) | **上下文协议** | 四角色共用的记忆与阅读规则 | 大脑读取顺序、阅读预算、增量块、会话复用 |
+| 5 | [`05-context-protocol.md`](05-context-protocol.md) | **上下文协议** | 四角色共用的记忆与阅读规则 | 四层记忆、热/温/冷切片、`context-pack.sh`、阅读预算、增量块、会话复用 |
 | 6 | [`06-authorization.md`](06-authorization.md) | **授权协议** | 范围信封、A0/A1w/A1c/A2/A3 分级、台账 | 一次批准、分级记账、越界升级、G3 接受记录 |
 | 7 | [`07-speed.md`](07-speed.md) | **提速协议** | 并行派发、门禁合流、预热、模型分层与状态脚本 | 并行组规则、`workflow-status.sh`、反模式 |
 

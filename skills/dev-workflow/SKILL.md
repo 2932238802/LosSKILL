@@ -179,6 +179,7 @@ G0 一行记录（问题 + 范围）→ G1-lite（1 个 CR / R / AC / T，用户
 【工作区】<worktree 绝对路径 / 主工作区（未隔离）>
 【模型】实现=主模型 / 评审=强模型 / 记账=快模型
 【报告】<落盘路径>
+【上下文包】context-pack.sh <文档根目录> --task T-xxx（可选，有界切片）
 ```
 
 **优先用脚本生成简报**（省去手工拼接字段；缺项写「待确认」，不编造）：
@@ -234,12 +235,15 @@ $LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --p
 
 完整协议见 `references/05-context-protocol.md`，要点：
 
+- **四层记忆**：L1 工作记忆（会话）→ L2 情节记忆（报告/WORKLOG/CR 文档）→ L3 语义记忆（大脑/契约/架构）→ L4 程序记忆（Skill/脚本）；只向上晋升，不向下复制。
 - 开工第 0 步读 `PROJECT_BRAIN.md`，只读任务相关模块卡；代码只读改动面 + 调用方 + 测试。
+- 需要一份有界切片时跑 `$LOSSKILL_HOME/scripts/context-pack.sh <文档根目录> --task T-xxx`：取大脑前 N 行 + 报告结论/上下文增量 + WORKLOG 最近 5 条 + 信封；超预算只警告。
 - 遵守阅读预算（S ≤ 5、M ≤ 15、L 分阶段），超出需在报告中说明。
 - 每份报告带「上下文增量」；Steward 在 G2.5 合并回大脑。
 - 同一 CR 内 Dev/Steward 复用会话；Review 跨 CR 新建，返工可复用。
 - 执行角色只返回摘要与报告路径；大段细节落盘，不塞回主会话。
 - 主会话只保留：当前门禁、任务状态、阻塞、下一步、报告路径。
+- 不承诺 Prompt Caching：本工作流不配置 `cache_control`，缓存由宿主/网关决定。
 - 授权按 `references/06-authorization.md`：A1w 在信封内自动执行并记 WORKLOG；A1c 由 Review；A2 由 Steward；A3 回用户。
 
 ## 8. 提速模式
