@@ -11,6 +11,8 @@ desktop.ini
 /.tmp/
 /tmp/
 /out/
+# worktree.sh 若被指定到仓库内（默认在项目根同级）
+/.worktrees/
 
 # 日志
 *.log

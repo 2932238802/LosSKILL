@@ -5,7 +5,7 @@
 #   - worklog 追加 / 全键去重 / --time 格式 / 同秒 -2 后缀
 #   - finish-report 回填（带后缀标题）/ 幂等 / 无锚点 WARN / 不同报告不去重
 #   - 无 python3 时的相对链接（realpath 回退）/ python3 与 realpath 都无时 exit 2
-#   - usage 完整性（11 个脚本 -h，含头部插行后仍完整）
+#   - usage 完整性（16 个脚本 -h，含头部插行后仍完整）
 #   - capability_index query 空结果（T-001 回归）
 #   - init-docs 骨架生成与幂等（不覆盖已有文件）
 #   - check-docs 树契约 / G1 门禁 / 未登记路径 / 报告命名 / 拆分目录
@@ -269,7 +269,7 @@ else
   fail "python3 与 realpath 都无（rc=$rcQ）"
 fi
 
-# ---- 11. usage 完整性（15 个脚本 -h） ----
+# ---- 11. usage 完整性（16 个脚本 -h） ----
 usage_scripts=(
   "$repo_root/scripts/bootstrap-project.sh"
   "$repo_root/scripts/check-docs.sh"
@@ -285,6 +285,7 @@ usage_scripts=(
   "$repo_root/scripts/sync-skills.sh"
   "$repo_root/scripts/worklog.sh"
   "$repo_root/scripts/workflow-status.sh"
+  "$repo_root/scripts/worktree.sh"
   "$repo_root/setup.sh"
 )
 usage_bad=""
@@ -300,6 +301,7 @@ ws_h="$("$repo_root/scripts/workflow-status.sh" -h 2>/dev/null)"
 dsp_h="$("$repo_root/scripts/dispatch.sh" -h 2>/dev/null)"
 rch_h="$("$repo_root/scripts/route-change.sh" -h 2>/dev/null)"
 nrp_h="$("$repo_root/scripts/new-report.sh" -h 2>/dev/null)"
+wt_h="$("$repo_root/scripts/worktree.sh" -h 2>/dev/null)"
 if [ -z "$usage_bad" ] \
   && printf '%s' "$fin_h" | grep -q -- '--backfill' \
   && printf '%s' "$fin_h" | grep -q -- '--project-root' \
@@ -307,8 +309,9 @@ if [ -z "$usage_bad" ] \
   && printf '%s' "$ws_h" | grep -q -- '--check' \
   && printf '%s' "$dsp_h" | grep -q -- '--preheat' \
   && printf '%s' "$rch_h" | grep -q -- '--files' \
-  && printf '%s' "$nrp_h" | grep -q -- '--light'; then
-  pass "usage 完整性（15 个脚本 -h 且关键选项齐全）"
+  && printf '%s' "$nrp_h" | grep -q -- '--light' \
+  && printf '%s' "$wt_h" | grep -q -- '--root'; then
+  pass "usage 完整性（16 个脚本 -h 且关键选项齐全）"
 else
   fail "usage 完整性（问题：${usage_bad:-关键选项缺失}）"
 fi
@@ -834,6 +837,91 @@ if [ "$fr_rc" -eq 0 ] && printf '%s' "$fr_out" | grep -q 'WORKLOG (dry-run)' \
   pass "new-report 骨架可被 finish-report 解析"
 else
   fail "new-report 骨架联调（rc=$fr_rc）：$fr_out"
+fi
+
+# ---- 43. worktree 创建 / 幂等 / 列表 / path ----
+wt_script="$repo_root/scripts/worktree.sh"
+wt_proj="$sandbox/wt-project"
+wt_root="$sandbox/wt-root"
+mkdir -p "$wt_proj"
+git -C "$wt_proj" init -q -b main >/dev/null 2>&1
+git -C "$wt_proj" config user.email selftest@example.com
+git -C "$wt_proj" config user.name Selftest
+git -C "$wt_proj" config core.autocrlf false
+printf 'base\n' > "$wt_proj/base.txt"
+git -C "$wt_proj" add base.txt >/dev/null 2>&1
+git -C "$wt_proj" commit -q -m base >/dev/null 2>&1
+
+wt_create_out="$(bash "$wt_script" create T-900 --project-root "$wt_proj" --root "$wt_root" 2>&1)"
+wt_create_rc=$?
+wt_create_again="$(bash "$wt_script" create T-900 --project-root "$wt_proj" --root "$wt_root" 2>&1)"
+wt_again_rc=$?
+wt_list_out="$(bash "$wt_script" list --project-root "$wt_proj" 2>&1)"
+wt_path_out="$(bash "$wt_script" path T-900 --project-root "$wt_proj" 2>&1)"
+if [ "$wt_create_rc" -eq 0 ] && [ "$wt_again_rc" -eq 0 ] \
+  && printf '%s' "$wt_create_again" | grep -qF '[skip]' \
+  && [ -f "$wt_root/T-900/base.txt" ] \
+  && printf '%s' "$wt_list_out" | grep -qF 'wt/T-900' \
+  && [ -f "$wt_path_out/base.txt" ]; then
+  pass "worktree 创建 / 幂等 / 列表 / path"
+else
+  fail "worktree 创建（rc=$wt_create_rc/$wt_again_rc out=$(printf '%s' "$wt_create_out" | tr '\n' ' ' | head -c 160)）"
+fi
+
+# ---- 44. worktree 拒绝非法任务号与非 git 目录 ----
+bash "$wt_script" create '../evil' --project-root "$wt_proj" >/dev/null 2>&1
+wt_bad_rc=$?
+mkdir -p "$sandbox/not-git"
+bash "$wt_script" list --project-root "$sandbox/not-git" >/dev/null 2>&1
+wt_nongit_rc=$?
+if [ "$wt_bad_rc" -eq 2 ] && [ "$wt_nongit_rc" -eq 2 ]; then
+  pass "worktree 拒绝非法任务号与非 git 目录（exit 2）"
+else
+  fail "worktree 输入校验（bad=$wt_bad_rc nongit=$wt_nongit_rc）"
+fi
+
+# ---- 45. worktree 脏工作区拒绝 remove ----
+printf 'dirty\n' > "$wt_root/T-900/dirty.txt"
+bash "$wt_script" remove T-900 --project-root "$wt_proj" >/dev/null 2>&1
+wt_dirty_rc=$?
+[ -d "$wt_root/T-900" ] && wt_dirty_kept=1 || wt_dirty_kept=0
+rm -f "$wt_root/T-900/dirty.txt"
+if [ "$wt_dirty_rc" -eq 1 ] && [ "$wt_dirty_kept" -eq 1 ]; then
+  pass "worktree 脏工作区拒绝 remove，保留目录"
+else
+  fail "worktree 脏工作区（rc=$wt_dirty_rc kept=$wt_dirty_kept）"
+fi
+
+# ---- 46. worktree cleanup 只清已合入 ----
+bash "$wt_script" create T-901 --project-root "$wt_proj" --root "$wt_root" >/dev/null 2>&1
+wt_p900="$(bash "$wt_script" path T-900 --project-root "$wt_proj")"
+wt_p901="$(bash "$wt_script" path T-901 --project-root "$wt_proj")"
+printf 'a\n' > "$wt_p900/a.txt"
+git -C "$wt_p900" add a.txt >/dev/null 2>&1
+git -C "$wt_p900" commit -q -m t900 >/dev/null 2>&1
+git -C "$wt_proj" merge -q --no-ff wt/T-900 -m merge900 >/dev/null 2>&1
+printf 'b\n' > "$wt_p901/b.txt"
+git -C "$wt_p901" add b.txt >/dev/null 2>&1
+git -C "$wt_p901" commit -q -m t901 >/dev/null 2>&1
+wt_clean_out="$(bash "$wt_script" cleanup --project-root "$wt_proj" 2>&1)"
+wt_clean_rc=$?
+if [ "$wt_clean_rc" -eq 0 ] \
+  && ! git -C "$wt_proj" show-ref --verify --quiet refs/heads/wt/T-900 \
+  && git -C "$wt_proj" show-ref --verify --quiet refs/heads/wt/T-901 \
+  && printf '%s' "$wt_clean_out" | grep -qF '未合入'; then
+  pass "worktree cleanup 只清已合入，保留未合入"
+else
+  fail "worktree cleanup（rc=$wt_clean_rc out=$(printf '%s' "$wt_clean_out" | tr '\n' ' ' | head -c 160)）"
+fi
+
+# ---- 47. worktree remove --force 清理未合入分支 ----
+bash "$wt_script" remove T-901 --project-root "$wt_proj" --force >/dev/null 2>&1
+wt_force_rc=$?
+wt_left="$(bash "$wt_script" list --project-root "$wt_proj" 2>&1)"
+if [ "$wt_force_rc" -eq 0 ] && printf '%s' "$wt_left" | grep -qF '无 wt/* worktree'; then
+  pass "worktree remove --force 清理未合入分支"
+else
+  fail "worktree remove --force（rc=$wt_force_rc out=$(printf '%s' "$wt_left" | tr '\n' ' ' | head -c 160)）"
 fi
 
 # ---- 汇总 ----

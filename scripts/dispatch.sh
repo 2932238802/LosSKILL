@@ -12,6 +12,7 @@
 #   --project-root DIR 项目根（默认文档根目录的父目录）
 #   --size S|M|L      阅读预算；缺省读 04-tasks 的「规模」，再缺省 M
 #   --parallel PG-x   并行组；缺省读 STATUS 的「并行组」
+#   --worktree DIR    指定隔离工作区；缺省按 wt/<task> 自动探测，找不到写「主工作区（未隔离）」
 #   --check           运行角色前置门禁检查，并把退出码与关键错误写进简报
 #   --preheat         生成 G1 前的 A0 只读调研简报（不要求 G1）
 #   --model NAME      覆盖模型建议
@@ -40,6 +41,7 @@ role=""
 task=""
 size_arg=""
 parallel_arg=""
+worktree_arg=""
 model_arg=""
 do_check=0
 preheat=0
@@ -51,6 +53,7 @@ while [ "$#" -gt 0 ]; do
     --project-root) [ "$#" -ge 2 ] || { echo "Error: --project-root 需要路径" >&2; exit 2; }; project_root="$2"; shift ;;
     --size)         [ "$#" -ge 2 ] || { echo "Error: --size 需要 S/M/L" >&2; exit 2; }; size_arg="$2"; shift ;;
     --parallel)     [ "$#" -ge 2 ] || { echo "Error: --parallel 需要值" >&2; exit 2; }; parallel_arg="$2"; shift ;;
+    --worktree)     [ "$#" -ge 2 ] || { echo "Error: --worktree 需要路径" >&2; exit 2; }; worktree_arg="$2"; shift ;;
     --model)        [ "$#" -ge 2 ] || { echo "Error: --model 需要值" >&2; exit 2; }; model_arg="$2"; shift ;;
     --check)        do_check=1 ;;
     --preheat)      preheat=1 ;;
@@ -335,6 +338,19 @@ parallel="${parallel_arg:-$status_parallel}"
 case "$parallel" in ""|无) parallel="单任务（无并行组）" ;; esac
 [ -z "$cr" ] && [ -z "$parallel_arg" ] && parallel="单任务（当前无活动 CR）"
 
+# 隔离工作区：显式 --worktree 优先；否则按 wt/<task> 探测，找不到就明确写未隔离
+worktree_disp="主工作区（未隔离；并行写先用 worktree.sh create）"
+if [ -n "$worktree_arg" ]; then
+  worktree_disp="$worktree_arg（worktree）"
+elif [ -n "$task" ]; then
+  wt_branch="wt/$(printf '%s' "$task" | sed -E 's#[^A-Za-z0-9._-]+#-#g')"
+  wt_path="$(git -C "$project_root" worktree list --porcelain 2>/dev/null | awk -v b="refs/heads/$wt_branch" '
+    /^worktree / { p = substr($0, 10) }
+    /^branch /   { if ($2 == b) { print p; exit } }
+  ')"
+  [ -n "$wt_path" ] && worktree_disp="$wt_path（worktree：$wt_branch）"
+fi
+
 verify_line="${task_verify:-待确认（04-tasks 未写验证方式）}"
 files_line="${task_files:-待确认（04-tasks 未写涉及文件/模块）}"
 
@@ -361,6 +377,7 @@ echo "【授权】$auth_line"
 echo "【文档就绪】$check_line"
 echo "【验证环境】$verify_line"
 echo "【涉及面】$files_line"
+echo "【工作区】$worktree_disp"
 echo "【阅读预算】$budget"
 echo "【并行组】$parallel"
 echo "【模型】实现=主模型 / 评审=强模型 / 记账=快模型（本次：$model）"
@@ -371,4 +388,5 @@ echo "- 当前 CR：${cr:-无}"
 echo "- 当前门禁：${status_gate:-未知}"
 echo "- 信封：${policy:-未填写}${policy_expires:+（到期 $policy_expires，提交上限 ${policy_commits:-未填写}）}"
 echo "- 任务：${task:-未指定}；报告骨架用 new-report.sh 生成"
+echo "- 工作区：并行写代理必须先 worktree.sh create；简报里的【工作区】须与实际一致"
 echo "- 脚本只读状态，不判断是否满足门禁；派单前仍需以 check-docs 退出码与用户确认为准。"

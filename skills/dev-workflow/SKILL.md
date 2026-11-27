@@ -105,7 +105,7 @@ G0 需求受理（Doc + 用户）
 
 1. **Dev 不 commit**：G2 交付工作区改动 + 变更清单 + 报告（commit 列写「工作区未提交」）；写入本身是 **A1w**，由 G1 信封授权并记 WORKLOG。
 2. **Review 审工作区**：用 `git diff` 评审；G3 结论给出后，**仅在通过 / 有条件通过时**批准 **A1c**（commit 授权）并写 `AUTH-*`。A1w 不需要 Review 补批。
-3. **主会话执行 commit**：核对 A1c 条目、与用户确认提交信息后，由主会话执行 `git add` / `git commit`；主会话不改业务代码。提交后用 `finish-report.sh --backfill --auth <AUTH-ID> --commit <hash>` 回填台账，并把 hash 写进报告、`STATUS.md` 与版本表。
+3. **主会话执行 commit**：核对 A1c 条目、与用户确认提交信息后，由主会话执行 `git add` / `git commit`；主会话不改业务代码。并行组在各自 worktree 内提交，再 `git -C <主工作区> cherry-pick` 回主分支，一个 T 一个 commit；合流后 `worktree.sh remove <T>`。提交后用 `finish-report.sh --backfill --auth <AUTH-ID> --commit <hash>` 回填台账，并把 hash 写进报告、`STATUS.md` 与版本表。
 4. **G3 接受**：由 Steward 或用户记 WORKLOG（`gate=G3`，`status=接受`），不是 AUTH 条目。
 5. **push 属 A2**：由 Steward 批准并记账；用户明确要求才推送，默认 `origin/main`。
 
@@ -176,6 +176,7 @@ G0 一行记录（问题 + 范围）→ G1-lite（1 个 CR / R / AC / T，用户
 【验证环境】<启动命令、端口、临时数据目录、浏览器路径等>
 【阅读预算】S ≤ 5 / M ≤ 15 / L 分阶段（超出需说明）
 【并行组】PG-x（哪些 T 一起派；文件不相交；单独报告）/ 单任务
+【工作区】<worktree 绝对路径 / 主工作区（未隔离）>
 【模型】实现=主模型 / 评审=强模型 / 记账=快模型
 【报告】<落盘路径>
 ```
@@ -189,6 +190,8 @@ $LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --p
 ```
 
 **报告骨架用脚本生成**：`$LOSSKILL_HOME/scripts/new-report.sh <文档根目录> --role dev --task T-xxx`（S 通道加 `--light`）。脚本拒绝覆盖已有报告。
+
+**并行写必须隔离工作区**：同一并行组的每个 T 先用 `$LOSSKILL_HOME/scripts/worktree.sh create T-xxx --project-root <项目根>` 建独立 worktree，把路径填进简报【工作区】；没有 worktree 的写代理降级为串行。合流方式见 `references/07-speed.md` §2.2。
 
 一次派发一个**阶段**；同一阶段内可以把并行组一次派给多个子代理（见 `references/07-speed.md`）。等该组返回并核对报告后，再做合流检查，然后进入下一阶段。返工时把报告路径与编号原样传回，不要重写证据链。同一 CR 内 Dev/Steward 复用同一会话；Review 跨 CR 新建会话。
 
@@ -243,7 +246,7 @@ $LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --p
 
 完整协议见 `references/07-speed.md`，主会话记住四条就够：
 
-1. **能并行的条件是文件不相交 + 无依赖**：同一 CR 内可一次派多个 Dev；默认最多 3 个写代理；只有 Steward 写大脑。
+1. **能并行的条件是文件不相交 + 无依赖 + 独立 worktree**：同一 CR 内可一次派多个 Dev；默认最多 3 个写代理，每个先用 `worktree.sh create` 隔离；只有 Steward 写大脑。
 2. **能合流的门禁要合流**：需求清楚时 G0+G1 一次确认；小 diff 把 G2.5 并入 G3；单模块可豁免 G3.5；纯文案/样式/文档可豁免 G4。合流必须写进 `STATUS.md`。
 3. **接手先跑状态脚本**：`workflow-status.sh` 告诉你当前门禁、下一步和必跑检查。
 4. **模型分层**：机械/记账用快模型，实现用主模型，评审/总审用强模型；判断类任务不降级。

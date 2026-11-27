@@ -13,7 +13,7 @@
 
 | 杠杆 | 做法 | 省什么 | 风险控制 |
 |---|---|---|---|
-| 并行任务 | 同 CR 内文件不相交的 T 同时派多个 Dev | G2 墙钟时间 | 文件重叠检查 + `max_parallel` |
+| 并行任务 | 同 CR 内文件不相交的 T 同时派多个 Dev | G2 墙钟时间 | 每代理独立 worktree + 文件重叠检查 + `max_parallel` |
 | 并行评审 | 每个 T 独立 Review，主会话汇总 | G3 墙钟时间 | 每个 Review 仍独立读 diff |
 | G2.5 与 G3 并行 | Steward 合大脑不阻塞 Review | 一个完整阶段 | G2.5 必须在 commit 前完成 |
 | 门禁合流 | G0+G1 一次确认；S 通道；G3.5/G4 按风险豁免 | 往返轮次 | 合流条件写进 STATUS |
@@ -40,19 +40,29 @@
 1. 主会话读 `04-tasks.md`，按「文件 / 模块」把 T 分组，画出并行组。
 2. 对每组确认文件不相交；可用 `$LOSSKILL_HOME/scripts/route-change.sh --files "<本组文件>"` 复核风险与文件数。把结果写进 `STATUS.md`：
    ```markdown
-   - 并行组：PG-1 = T-001 / T-003 / T-005（文件不相交）；PG-2 = T-002（依赖 T-001）
+   - 并行组：PG-1 = T-001 / T-003 / T-005（各自 worktree）；PG-2 = T-002（依赖 T-001）
    ```
-3. 一次派发多个子代理（Claude Code 的 Agent 工具可并行调用），每个子代理只带自己的 T、大脑、相关文档。
-4. 每个 Dev 写独立报告：`reports/dev-<日期>-<T>.md`；不要合并成一份。
-5. 全部返回后，主会话做**合流检查**：`git status` / `git diff --stat` 确认没有同一文件被两个 T 改过。
-6. 并行组内全部 G2 完成后，再统一进入 G2.5 / G3。
+3. **为组内每个 T 建隔离工作区**（在目标项目根执行）：
+   ```bash
+   $LOSSKILL_HOME/scripts/worktree.sh create T-001 --project-root <项目根> --base <当前分支>
+   ```
+   记下输出的工作区路径，填进该 T 的派单简报【工作区】；没有 worktree 的写代理一律降级为串行。
+4. 一次派发多个子代理（Claude Code 的 Agent 工具可并行调用），每个子代理只带自己的 T、大脑、相关文档与**自己的 worktree 路径**；明确禁止改主工作区。
+5. 每个 Dev 只在自己的 worktree 内写（A1w，不 commit），写独立报告 `reports/dev-<日期>-<T>.md`，并给出 `git -C <worktree> diff --stat`。
+6. Review 用 `git -C <worktree> diff` 审该工作区，不切回主工作区；A1c 仍由 Review 批准。
+7. **合流**：主会话在 A1c 后于该 worktree 内提交（一个 T 一个 commit），再 `git -C <主工作区> cherry-pick <hash>` 落回主分支；随后 `worktree.sh remove <T>` 清理工作区与 `wt/*` 分支。
+8. 并行组内全部 G2 完成后，再统一进入 G2.5 / G3；开始前确认主工作区 `git status` 干净、各 T 的 worktree 已合流或已清理。
+
+**worktree 只隔离目录，不解决语义冲突**：两个 T 即使目录不同，改到同一文件的同一段逻辑仍会在 cherry-pick 时冲突；此时立即停、串行化，并在报告里说明拆分原因。
 
 ### 2.3 并行度上限
 
-- 默认同时最多 **3 个写代理**（`max_parallel: 3`）。
+- 默认同时最多 **3 个写代理**（`max_parallel: 3`），**每个写代理必须有独立 worktree**。
 - 超过时改分批；批次之间先合流、再开下一批。
+- 未建 worktree 的派发一律串行；不得用「文件不相交」替代物理隔离。
 - 同一文件被两个 T 触及 → **立即串行化**，并在报告里说明拆分原因。
 - 只有 Steward 能写 `PROJECT_BRAIN.md`；并行 Dev 只提交「上下文增量」，不得同时改大脑。
+- `wt/*` 分支是短生命周期的隔离手段：不合入就删除，永不 push。
 
 ### 2.4 并行派单模板
 

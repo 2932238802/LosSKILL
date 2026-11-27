@@ -49,6 +49,9 @@ L 重活（跨模块/数据/权限/发布）→ 先出 2–3 方案与回滚 →
 ./scripts/workflow-status.sh <项目>/LosAngelousDocs --project-root <项目> --check  # 当前门禁与下一步
 ./scripts/finish-report.sh --report <报告> --project-root <项目>  # 解析报告头，写 WORKLOG + AUTH(A1c/A2)；--backfill 回填 commit
 ./scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --check  # 生成派单简报（--preheat 为 G1 前 A0 调研）
+./scripts/worktree.sh create T-xxx --project-root <项目>         # 为并行任务建隔离工作区（短生命周期 wt/* 分支）
+./scripts/worktree.sh list --project-root <项目>                 # 列出并标记 clean/dirty
+./scripts/worktree.sh cleanup --project-root <项目> [--dry-run]  # 清理已合入的 worktree
 ./scripts/route-change.sh --project-root <项目>                  # 改动分级与门禁路由（S / 完整流程、G4、A2/A3）
 ./scripts/new-report.sh <文档根目录> --role dev --task T-xxx     # 生成报告骨架并预填 report-meta（--light 为 S 通道）
 ./scripts/render-dev-workflow.sh --check       # 校验共享块渲染与 prompts 副本
