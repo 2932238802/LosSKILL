@@ -200,6 +200,7 @@ $LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --p
 
 - 维护文档：需求卡、R/AC/T、设计、影响分析、追溯矩阵、决策、STATUS；维护 `04-tasks.md` 的任务总览表与「当前进行中」标记。
 - 每次角色返回后，先同步 `04-tasks.md` 任务总览表与「当前进行中」，再更新 STATUS/派发下一任务；`check-docs` 会校验总览与任务卡一致，未通过不得派发。
+- 批次内 g2 可短暂为红；派发下一批前必须 0 ERROR。G3 评审期间冻结被评审文件。
 - 维护 `DOCS_CONTRACT.md` 的路径登记：新增路径必须先说明用途、重叠与维护者，获用户批准后再创建。
 - G1 前运行 `$LOSSKILL_HOME/scripts/check-docs.sh <文档根目录> --gate g1`，把退出码与关键行写进 G1 摘要；非 0 不得派发。
 - G3 通过且 Review 已记 A1c 后，按 §2.1 执行本次 commit；提交信息先经用户确认。主会话只做提交，不改业务代码。
