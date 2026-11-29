@@ -469,6 +469,21 @@ else
 fi
 mv "$docs_sb/00-overview.bak" "$docs_sb/00-overview.md"
 
+# ---- 23b. 任务总览与任务卡状态一致 ----
+task_mm="$work/task-mismatch"
+cp -r "$docs_sb" "$task_mm"
+# 先补一条真实总览行与带状态的卡片，再把总览改成 DONE 制造不一致
+sed -i 's/^### T-001 Demo$/### T-001 Demo（状态：TODO）/' "$task_mm/04-tasks.md"
+sed -i '/^| T-xxx | 待填写 | TODO |/a | T-001 | Demo | TODO | R-001 | S | Dev | — | |' "$task_mm/04-tasks.md"
+sed -i 's/^| T-001 | Demo | TODO |/| T-001 | Demo | DONE |/' "$task_mm/04-tasks.md"
+"$repo_root/scripts/check-docs.sh" "$task_mm" >"$work/check-task-mismatch.out" 2>&1
+rc_task_mm=$?
+if [ "$rc_task_mm" -ne 0 ] && grep -q '任务卡' "$work/check-task-mismatch.out"; then
+  pass "check-docs 拦截任务总览与任务卡状态不一致"
+else
+  fail "check-docs 任务总览一致性（rc=$rc_task_mm）"
+fi
+
 # ---- 24. finish-report A1w 只记 WORKLOG，不写台账 ----
 auth_root="$work/authroot"
 mkdir -p "$auth_root"

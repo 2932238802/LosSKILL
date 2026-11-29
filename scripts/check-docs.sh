@@ -401,6 +401,60 @@ if [ -n "$project_root" ]; then
   fi
 fi
 
+check_task_overview() {
+  local f="$doc_root/04-tasks.md"
+  [ -f "$f" ] || return 0
+  if ! grep -q '^## 任务总览' "$f"; then
+    warn "04-tasks.md 缺少「任务总览」表（建议同步模板）"
+    return 0
+  fi
+  local out line real_rows
+  real_rows="$(grep -cE '^\| *T-[0-9]+ *\|' "$f" 2>/dev/null || true)"
+  if [ "${real_rows:-0}" -eq 0 ]; then
+    warn "04-tasks.md 任务总览未填写（仍是占位 T-xxx）"
+    return 0
+  fi
+  out="$(awk '
+    BEGIN{FS="|"; in_ov=0}
+    /^## 任务总览/ {in_ov=1; next}
+    in_ov && /^## / {in_ov=0}
+    in_ov && /^\| *T-[0-9]+ *\|/ {
+      id=$2; gsub(/[ *]/,"",id);
+      st=$4; gsub(/[ *]/,"",st);
+      ov[id]=st; next
+    }
+    /^### T-[0-9]+ / {
+      if ($0 !~ /（状态：/) next;
+      s=$0; sub(/^### /,"",s);
+      id=s; sub(/ .*/,"",id);
+      st=s; sub(/.*（状态：/,"",st); sub(/）.*/,"",st);
+      card[id]=st; next
+    }
+    /^> \*\*当前进行中\*\*/ {
+      s=$0;
+      while (match(s,/T-[0-9]+/)) {
+        cur[substr(s,RSTART,RLENGTH)]=1;
+        s=substr(s,RSTART+RLENGTH);
+      }
+    }
+    END{
+      for (id in ov) {
+        if (!(id in card)) print "ERROR|任务总览 " id " 没有对应任务卡";
+        else if (ov[id] != card[id]) print "ERROR|" id " 总览=" ov[id] "，任务卡=" card[id];
+        if (ov[id]=="DOING") doing[id]=1;
+      }
+      for (id in card) if (!(id in ov)) print "ERROR|任务卡 " id " 未登记到任务总览";
+      for (id in doing) if (!(id in cur)) print "ERROR|" id " 为 DOING，但未写入「当前进行中」";
+      for (id in cur) if (!(id in ov) || ov[id] != "DOING") print "ERROR|当前进行中写了 " id "，但总览状态不是 DOING";
+    }
+  ' "$f")"
+  [ -z "$out" ] && return 0
+  while IFS= read -r line; do
+    [ -n "$line" ] && err "${line#ERROR|}"
+  done <<< "$out"
+}
+check_task_overview
+
 if [ "$errors" -gt 0 ]; then
   echo "check-docs: FAIL（$errors ERROR, $warnings WARN）"
   exit 1
