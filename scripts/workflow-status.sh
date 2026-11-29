@@ -58,11 +58,11 @@ fi
 [ -d "$project_root" ] || { echo "Error: 项目根不存在：$project_root" >&2; exit 2; }
 project_root="$(cd "$project_root" && pwd)"
 
-# 记录根：默认项目根；存量项目允许文档根
+# 记录根：默认文档根；存量项目允许项目根
 record_file() {
   local n="$1"
-  [ -f "$project_root/$n" ] && { printf '%s' "$project_root/$n"; return 0; }
-  [ -f "$doc_root/$n" ] && { printf '%s' "$doc_root/$n"; return 0; }
+  [ -f "$doc_root/$n" ] && { printf "%s" "$doc_root/$n"; return 0; }
+  [ -f "$project_root/$n" ] && { printf "%s" "$project_root/$n"; return 0; }
   return 1
 }
 

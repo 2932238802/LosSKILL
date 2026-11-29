@@ -26,7 +26,7 @@ description: |
 
 ## 0. 共享大脑（先读这个）
 
-项目根应有一个 `PROJECT_BRAIN.md`（没有时找 `<文档根目录>/PROJECT_BRAIN.md`），保存架构地图、模块边界、不变量、契约、验证命令、热点、测试地图、决策索引与最近变更。
+文档根应有一个 `PROJECT_BRAIN.md`（存量项目在项目根也可），保存架构地图、模块边界、不变量、契约、验证命令、热点、测试地图、决策索引与最近变更。
 
 - 所有角色**开工第 0 步读它**，再读任务相关文档与改动面代码，不通读全仓库。
 - 每份报告必须有「上下文增量」；Steward 在 G2.5 合并回大脑。
@@ -35,7 +35,7 @@ description: |
 
 ## 0.6 授权（委托信封）
 
-用户只在 G1 批准一次「范围信封」（允许路径、命令、提交上限、到期、禁止项），写进 `<记录根>/AUTHORIZATIONS.md`（默认项目根；存量项目可用文档根）。日常动作按级别执行并记账：
+用户只在 G1 批准一次「范围信封」（允许路径、命令、提交上限、到期、禁止项），写进 `<记录根>/AUTHORIZATIONS.md`（默认文档根；存量项目可用项目根）。日常动作按级别执行并记账：
 
 | 级别 | 例子 | 批准人 | 记账 |
 |---|---|---|---|
@@ -56,7 +56,7 @@ description: |
 
 每个角色交付报告后，填好报告头部的 `report-meta`，运行 `$LOSSKILL_HOME/scripts/finish-report.sh --report <报告> --project-root <项目根>`：它写 `WORKLOG.md`，A1c/A2 时同时写 `AUTHORIZATIONS.md`，并回填 `LOG-ID`。A1w、G2.5、G3.5、G3 接受只记 WORKLOG。Steward 在 G4 审计两本账。
 
-记录根默认项目根（`bootstrap-project.sh` 与 `templates/project/` 都按此生成）；存量项目若把 `WORKLOG.md` / `AUTHORIZATIONS.md` 放在文档根，也可接受，只要在 `STATUS.md` 写 `记录根：文档根（legacy）`。它是跨角色、跨 CR 的历史索引，不是 STATUS 或大脑的替代品。细节见 `references/05-context-protocol.md` 与 `references/06-authorization.md`。
+记录根默认文档根（`bootstrap-project.sh` 与 `templates/project/` 都按此生成）；存量项目若把 `WORKLOG.md` / `AUTHORIZATIONS.md` 放在项目根，也可接受，只要在 `STATUS.md` 写 `记录根：项目根（legacy）`。它是跨角色、跨 CR 的历史索引，不是 STATUS 或大脑的替代品。细节见 `references/05-context-protocol.md` 与 `references/06-authorization.md`。
 
 ## 0.8 文档树契约（G1 的硬前提）
 
@@ -198,7 +198,7 @@ $LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --p
 
 ## 4. 主会话（Doc）只做这些
 
-- 维护文档：需求卡、R/AC/T、设计、影响分析、追溯矩阵、决策、STATUS。
+- 维护文档：需求卡、R/AC/T、设计、影响分析、追溯矩阵、决策、STATUS；维护 `04-tasks.md` 的任务总览表与「当前进行中」标记。
 - 维护 `DOCS_CONTRACT.md` 的路径登记：新增路径必须先说明用途、重叠与维护者，获用户批准后再创建。
 - G1 前运行 `$LOSSKILL_HOME/scripts/check-docs.sh <文档根目录> --gate g1`，把退出码与关键行写进 G1 摘要；非 0 不得派发。
 - G3 通过且 Review 已记 A1c 后，按 §2.1 执行本次 commit；提交信息先经用户确认。主会话只做提交，不改业务代码。

@@ -69,7 +69,7 @@
 
 ## 10. 模块卡（大项目按需）
 
-- `brain/modules/<module>.md`（项目根，与 `PROJECT_BRAIN.md` 同级）— 任务涉及该模块时读；没有就先用第 2 节。
+- `{{DOC_ROOT}}/brain/modules/<module>.md`（与 `PROJECT_BRAIN.md` 同级）— 任务涉及该模块时读；没有就先用第 2 节。
 
 ## 维护规则
 

@@ -115,6 +115,34 @@ install_file() {
 for f in "${files[@]}"; do
   install_file "$f"
 done
+project_abs="$(dirname "$doc_root_abs")"
+project_template_dir="$repo_root/templates/project"
+
+install_record() {
+  local rel="$1" src="$project_template_dir/$1" dst="$doc_root_abs/$1" content
+  if [ -e "$dst" ]; then
+    echo "  [skip] $rel"
+    return 0
+  fi
+  echo "  [write] $rel"
+  [ "$dry_run" -eq 1 ] && return 0
+  mkdir -p "$(dirname "$dst")"
+  content="$(cat "$src")"
+  content="${content//'{{PROJECT_NAME}}'/$name}"
+  content="${content//'{{PROJECT_PATH}}'/$project_abs}"
+  content="${content//'{{STACK}}'/待补充}"
+  content="${content//'{{VERIFY_CMD}}'/待补充}"
+  content="${content//'{{DOC_ROOT}}'/$doc_root_abs}"
+  content="${content//'{{L2_PATH}}'/待补充}"
+  content="${content//'{{LOSSKILL_PATH}}'/$repo_root}"
+  content="${content//'{{DATE}}'/$today}"
+  printf '%s\n' "$content" > "$dst"
+}
+
+for f in PROJECT_BRAIN.md AUTHORIZATIONS.md WORKLOG.md; do
+  install_record "$f"
+done
+
 install_file "reports/review-index.md"
 
 ensure_gitkeep() {

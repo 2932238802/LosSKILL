@@ -118,7 +118,7 @@ $LOSSKILL_HOME/scripts/context-pack.sh <文档根目录> --task T-xxx
 - 每条关键结论尽量带 `文件:行号`、命令或报告链接。
 - 验证命令带「最后验证」日期；超过 90 天标「可能过期」。
 - 架构、契约、不变量变化时，Steward 必须在「最近变更」留记录。
-- 大脑超过 ~200 行时，把模块细节拆到项目根 `brain/modules/<module>.md`（与 `PROJECT_BRAIN.md` 同级，不放进文档根目录）。
+- 大脑超过 ~200 行时，把模块细节拆到文档根 `brain/modules/<module>.md`（与 `PROJECT_BRAIN.md` 同级）。
 - 新增文档路径必须更新 `<文档根目录>/DOCS_CONTRACT.md` 并获用户批准；未登记路径由 `$LOSSKILL_HOME/scripts/check-docs.sh` 拦截。
 - 大脑与代码冲突时，**以代码 + 实际运行结果为准**，并立即标记大脑过期。
 
@@ -168,7 +168,7 @@ Review 开工时读它，但**不把它当证据**：先独立看 diff 与影响
 
 ### 8.1 工作日志（WORKLOG.md）
 
-`WORKLOG.md`（**记录根：默认项目根**；存量项目可沿用文档根，并在 `STATUS.md` 写 `记录根：文档根（legacy）`）是跨角色、跨 CR 的**活动索引**，只追加、最新在最上面：
+`WORKLOG.md`（**记录根：默认文档根**；存量项目可沿用项目根，并在 `STATUS.md` 写 `记录根：项目根（legacy）`）是跨角色、跨 CR 的**活动索引**，只追加、最新在最上面：
 
 | 字段 | 内容 |
 |---|---|

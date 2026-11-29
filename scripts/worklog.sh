@@ -26,6 +26,7 @@
 set -euo pipefail
 
 file="WORKLOG.md"
+file_set=0
 role=""
 gate=""
 cr="-"
@@ -51,7 +52,7 @@ usage() {
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --file)    [ "$#" -ge 2 ] || { echo "Error: --file 需要路径" >&2; exit 2; }; file="$2"; shift 2 ;;
+    --file)    [ "$#" -ge 2 ] || { echo "Error: --file 需要路径" >&2; exit 2; }; file="$2"; file_set=1; shift 2 ;;
     --role)    [ "$#" -ge 2 ] || { echo "Error: --role 需要值" >&2; exit 2; }; role="$2"; shift 2 ;;
     --gate)    [ "$#" -ge 2 ] || { echo "Error: --gate 需要值" >&2; exit 2; }; gate="$2"; shift 2 ;;
     --cr)      [ "$#" -ge 2 ] || { echo "Error: --cr 需要值" >&2; exit 2; }; cr="$2"; shift 2 ;;
@@ -67,6 +68,10 @@ while [ "$#" -gt 0 ]; do
     *) echo "Error: 未知选项 $1" >&2; exit 2 ;;
   esac
 done
+
+if [ "$file_set" -eq 0 ] && [ ! -f "$file" ] && [ -f "LosAngelousDocs/WORKLOG.md" ]; then
+  file="LosAngelousDocs/WORKLOG.md"
+fi
 
 [ -n "$role" ] || { echo "Error: 缺少 --role" >&2; exit 2; }
 [ -n "$gate" ] || { echo "Error: 缺少 --gate" >&2; exit 2; }

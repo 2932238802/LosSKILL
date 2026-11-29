@@ -96,9 +96,9 @@ escalate_when:
 
 ### 3.1 记录根（台账与日志放哪）
 
-- **默认（新项目）**：项目根 `AUTHORIZATIONS.md` 与 `WORKLOG.md`。`bootstrap-project.sh` 与 `templates/project/` 都按这个生成。
-- **存量兼容**：若项目根没有、但 `<文档根目录>/` 下有这两个文件，也可接受；在 `STATUS.md` 写 `记录根：文档根（legacy）`。
-- **两处都有时以项目根为准**，文档根那份标记为过期，不再追加。
+- **默认（新项目）**：文档根 `AUTHORIZATIONS.md` 与 `WORKLOG.md`。`bootstrap-project.sh` 与 `templates/project/` 都按这个生成。
+- **存量兼容**：若文档根没有、但项目根有这两个文件，也可接受；在 `STATUS.md` 写 `记录根：项目根（legacy）`。
+- **两处都有时以文档根为准**，文档根那份标记为过期，不再追加。
 - 工具统一用 `--project-root <项目根>`（脚本会据此解析默认路径）；显式 `--worklog` / `--ledger` 优先级最高。
 
 ## 4. 台账（append-only，只记 A1c/A2/A3）
@@ -176,7 +176,7 @@ $LOSSKILL_HOME/scripts/worklog.sh --file <记录根>/WORKLOG.md \
 
 ```markdown
 ## 授权状态
-- 记录根：项目根
+- 记录根：文档根
 - 当前信封：POLICY-CR-xxx
 - 提交额度：2 / 5
 - 到期：2026-11-27
@@ -252,4 +252,4 @@ G4  Steward 审计台账；push 等 A2 由 Steward 批准；A3 回到用户
 3. A3 永远问用户；
 4. G2.5 / G3.5 / G3 接受至少在 WORKLOG 各留一行。
 
-完整落地用项目根 `AUTHORIZATIONS.md` 与 `WORKLOG.md`（项目模板已包含）。
+完整落地用文档根 `AUTHORIZATIONS.md` 与 `WORKLOG.md`（项目模板已包含）。

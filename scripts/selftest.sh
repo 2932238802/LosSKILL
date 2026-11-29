@@ -226,13 +226,19 @@ fi
 make_bin() { # $1=目标目录 $2=是否包含 realpath(1/0)
   local dir="$1" want_realpath="$2" c p
   mkdir -p "$dir"
-  for c in bash dirname basename awk grep sed date mktemp cat mv rm tr mkdir; do
+  for c in bash dirname basename awk grep sed date mktemp cat mv rm tr mkdir head tail wc cut sort uniq; do
     p="$(command -v "$c" 2>/dev/null || true)"
-    [ -n "$p" ] && ln -s "$p" "$dir/$c"
+    if [ -n "$p" ]; then
+      printf '#!/bin/sh\nexec "%s" "$@"\n' "$p" > "$dir/$c"
+      chmod +x "$dir/$c"
+    fi
   done
   if [ "$want_realpath" = "1" ]; then
     p="$(command -v realpath 2>/dev/null || true)"
-    [ -n "$p" ] && ln -s "$p" "$dir/realpath"
+    if [ -n "$p" ]; then
+      printf '#!/bin/sh\nexec "%s" "$@"\n' "$p" > "$dir/realpath"
+      chmod +x "$dir/realpath"
+    fi
   fi
 }
 
@@ -340,7 +346,7 @@ fi
 
 # ---- 13. query 空结果（T-001 回归） ----
 cap_py="$repo_root/skills/leverage-protocol/scripts/capability_index.py"
-if command -v python3 >/dev/null 2>&1 && [ -f "$cap_py" ]; then
+if command -v python3 >/dev/null 2>&1 && python3 -c "pass" >/dev/null 2>&1 && [ -f "$cap_py" ]; then
   idx_out="$sandbox/index.json"
   qout="$(python3 "$cap_py" query qqqzzz --roots "$repo_root/skills" --out "$idx_out" 2>&1)"
   qrc=$?
@@ -553,10 +559,10 @@ wsproj="$work/wsproj"
 mkdir -p "$wsproj"
 # 模板默认「当前 CR：无」；CR-008 起空值在 g2.5/g3.5 会 ERROR，这里显式写当前 CR
 sed -i 's/^- 当前 CR：.*/- 当前 CR：CR-001/' "$docs_sb/STATUS.md"
-printf '# 工作日志\n| ID | 时间 | 角色 | 门禁 | CR / T | 做了什么 | 报告 | Commit | AUTH | 状态 |\n|---|---|---|---|---|---|---|---|---|---|\n<!-- worklog:rows -->\n' > "$wsproj/WORKLOG.md"
+printf '# 工作日志\n| ID | 时间 | 角色 | 门禁 | CR / T | 做了什么 | 报告 | Commit | AUTH | 状态 |\n|---|---|---|---|---|---|---|---|---|---|\n<!-- worklog:rows -->\n' > "$docs_sb/WORKLOG.md"
 "$repo_root/scripts/check-docs.sh" "$docs_sb" --gate g2.5 --project-root "$wsproj" >"$work/check-g25-miss.out" 2>&1
 rc_g25_miss=$?
-printf '| LOG-9 | 2026-11-26 | steward | G2.5 | CR-001 / T-001 | 合并增量 | - | - | - | 完成 |\n' >> "$wsproj/WORKLOG.md"
+printf '| LOG-9 | 2026-11-26 | steward | G2.5 | CR-001 / T-001 | 合并增量 | - | - | - | 完成 |\n' >> "$docs_sb/WORKLOG.md"
 "$repo_root/scripts/check-docs.sh" "$docs_sb" --gate g2.5 --project-root "$wsproj" >"$work/check-g25-ok.out" 2>&1
 rc_g25_ok=$?
 "$repo_root/scripts/check-docs.sh" "$docs_sb" --gate g3.5 --project-root "$wsproj" >"$work/check-g35-miss.out" 2>&1
@@ -580,8 +586,8 @@ mkdir -p "$wsproj_cr"
 sed -i 's/^- 当前 CR：.*/- 当前 CR：CR-001/' "$docs_cr/STATUS.md"
 # intake 追加一个编号更大的候选，复现「回退取最大 CR」会被误判的场景
 printf '\n### CR-999 候选（未受理）\n- 状态：候选\n' >> "$docs_cr/00-requirements-intake.md"
-printf '# 工作日志\n| ID | 时间 | 角色 | 门禁 | CR / T | 做了什么 | 报告 | Commit | AUTH | 状态 |\n|---|---|---|---|---|---|---|---|---|---|\n' > "$wsproj_cr/WORKLOG.md"
-printf '| LOG-9 | 2026-11-26 | steward | G2.5 | CR-001 / T-001 | 合并增量 | - | - | - | 完成 |\n' >> "$wsproj_cr/WORKLOG.md"
+printf '# 工作日志\n| ID | 时间 | 角色 | 门禁 | CR / T | 做了什么 | 报告 | Commit | AUTH | 状态 |\n|---|---|---|---|---|---|---|---|---|---|\n' > "$docs_cr/WORKLOG.md"
+printf '| LOG-9 | 2026-11-26 | steward | G2.5 | CR-001 / T-001 | 合并增量 | - | - | - | 完成 |\n' >> "$docs_cr/WORKLOG.md"
 "$repo_root/scripts/check-docs.sh" "$docs_cr" --gate g2.5 --project-root "$wsproj_cr" >"$work/check-g25-cr.out" 2>&1
 rc_g25_cr=$?
 # 通过即证明取到的是 CR-001；若误取 CR-999，WORKLOG 无匹配行，必然非零
@@ -670,8 +676,8 @@ sed -i 's/^- 当前 CR：.*/- 当前 CR：无/' "$g25_empty_docs/STATUS.md"
 printf '\n### CR-999 候选（未受理）\n- 状态：候选\n' >> "$g25_empty_docs/00-requirements-intake.md"
 g25_empty_proj="$work/g25-empty-proj"
 mkdir -p "$g25_empty_proj"
-printf '# 工作日志\n| ID | 时间 | 角色 | 门禁 | CR / T | 做了什么 | 报告 | Commit | AUTH | 状态 |\n|---|---|---|---|---|---|---|---|---|---|\n' > "$g25_empty_proj/WORKLOG.md"
-printf '| LOG-9 | 2026-11-26 | steward | G2.5 | CR-999 / T-001 | 合并增量 | - | - | - | 完成 |\n' >> "$g25_empty_proj/WORKLOG.md"
+printf '# 工作日志\n| ID | 时间 | 角色 | 门禁 | CR / T | 做了什么 | 报告 | Commit | AUTH | 状态 |\n|---|---|---|---|---|---|---|---|---|---|\n' > "$g25_empty_docs/WORKLOG.md"
+printf '| LOG-9 | 2026-11-26 | steward | G2.5 | CR-999 / T-001 | 合并增量 | - | - | - | 完成 |\n' >> "$g25_empty_docs/WORKLOG.md"
 "$repo_root/scripts/check-docs.sh" "$g25_empty_docs" --gate g2.5 --project-root "$g25_empty_proj" >"$work/g25-empty.out" 2>&1
 rc_g25_empty=$?
 if [ "$rc_g25_empty" -ne 0 ] && grep -q '未给出当前 CR' "$work/g25-empty.out"; then
@@ -687,8 +693,8 @@ sed -i '/^- 当前 CR：/d' "$fb_docs/STATUS.md"
 printf '\n### CR-002\n- 状态：进行中\n' >> "$fb_docs/00-requirements-intake.md"
 fb_proj="$work/fallback-proj"
 mkdir -p "$fb_proj"
-printf '# 工作日志\n| ID | 时间 | 角色 | 门禁 | CR / T | 做了什么 | 报告 | Commit | AUTH | 状态 |\n|---|---|---|---|---|---|---|---|---|---|\n' > "$fb_proj/WORKLOG.md"
-printf '| LOG-9 | 2026-11-26 | steward | G2.5 | CR-002 / T-001 | 合并增量 | - | - | - | 完成 |\n' >> "$fb_proj/WORKLOG.md"
+printf '# 工作日志\n| ID | 时间 | 角色 | 门禁 | CR / T | 做了什么 | 报告 | Commit | AUTH | 状态 |\n|---|---|---|---|---|---|---|---|---|---|\n' > "$fb_docs/WORKLOG.md"
+printf '| LOG-9 | 2026-11-26 | steward | G2.5 | CR-002 / T-001 | 合并增量 | - | - | - | 完成 |\n' >> "$fb_docs/WORKLOG.md"
 "$repo_root/scripts/check-docs.sh" "$fb_docs" --gate g2.5 --project-root "$fb_proj" >"$work/fallback.out" 2>&1
 rc_fb=$?
 if [ "$rc_fb" -eq 0 ]; then

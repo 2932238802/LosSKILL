@@ -21,9 +21,11 @@ L 重活（跨模块/数据/权限/发布）→ 先出 2–3 方案与回滚 →
 - 文档根目录：{{DOC_ROOT}}
 - 文档树契约：`{{DOC_ROOT}}/DOCS_CONTRACT.md`（未登记路径禁止创建）
 - 项目 L2：`{{L2_PATH}}`
-- 项目大脑：`PROJECT_BRAIN.md`（开工第 0 步先读；不要通读全仓库）
-- 授权台账：`AUTHORIZATIONS.md`（G1 批准一次范围信封；A1w 记 WORKLOG、A1c/A2 记台账，A3 问用户）
-- 工作日志：`WORKLOG.md`（每次交付后追加 `LOG-*`，链接报告）
+- 项目大脑：`{{DOC_ROOT}}/PROJECT_BRAIN.md`（开工第 0 步先读；不要通读全仓库）
+- 授权台账：`{{DOC_ROOT}}/AUTHORIZATIONS.md`（G1 批准一次范围信封；A1w 记 WORKLOG、A1c/A2 记台账，A3 问用户）
+- 工作日志：`{{DOC_ROOT}}/WORKLOG.md`（每次交付后追加 `LOG-*`，链接报告）
+- 记录根：文档根（默认）；项目根为存量兼容（legacy）
+- 决策：`{{DOC_ROOT}}/05-decisions.md` 顶部「决策总览」表 + 下方 D-xxx 详情；只追加。
 
 ## 验证命令
 

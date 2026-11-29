@@ -42,7 +42,7 @@ name=""
 slug=""
 stack="待补充"
 verify_cmd="待补充"
-docs="待确认（默认建议 LosAngelousDocs/，用 dev-workflow 的 G0 确认）"
+docs="LosAngelousDocs"
 init_docs=0
 force=0
 dry_run=0
@@ -82,19 +82,14 @@ printf '%s' "$slug" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$' || {
 [ -d "$template_dir" ] || { echo "Error: $template_dir not found" >&2; exit 1; }
 
 docs_abs=""
-if [ "$init_docs" -eq 1 ]; then
-  case "$docs" in
-    待确认*|"") echo "Error: --init-docs 需要有效的 --docs 路径" >&2; exit 2 ;;
-  esac
-  case "$docs" in
-    /*|[A-Za-z]:[\\/]*) docs_abs="$docs" ;;
-    *) docs_abs="$project_abs/$docs" ;;
-  esac
-  docs_abs="${docs_abs//\\//}"
-  docs="$docs_abs"
-  if [ "$dry_run" -ne 1 ]; then
-    mkdir -p "$(dirname "$docs_abs")"
-  fi
+case "$docs" in
+  待确认*|"") echo "Error: --docs 需要有效路径" >&2; exit 2 ;;
+  /*|[A-Za-z]:*) docs_abs="$docs" ;;
+  *) docs_abs="$project_abs/$docs" ;;
+esac
+docs="$docs_abs"
+if [ "$dry_run" -ne 1 ]; then
+  mkdir -p "$docs_abs"
 fi
 
 l2_path="$l2_dir/$slug.md"
@@ -139,17 +134,17 @@ echo
 
 write_file "$template_dir/AGENTS.md" "$project_abs/AGENTS.md"
 write_file "$template_dir/CLAUDE.md" "$project_abs/CLAUDE.md"
-write_file "$template_dir/PROJECT_BRAIN.md" "$project_abs/PROJECT_BRAIN.md"
+write_file "$template_dir/PROJECT_BRAIN.md" "$docs_abs/PROJECT_BRAIN.md"
 # 台账与工作日志都是 append-only：即使 --force 也不覆盖
-if [ -e "$project_abs/AUTHORIZATIONS.md" ]; then
-  echo "  [skip] $project_abs/AUTHORIZATIONS.md 已存在（台账只追加，不覆盖）"
+if [ -e "$docs_abs/AUTHORIZATIONS.md" ]; then
+  echo "  [skip] $docs_abs/AUTHORIZATIONS.md 已存在（台账只追加，不覆盖）"
 else
-  write_file "$template_dir/AUTHORIZATIONS.md" "$project_abs/AUTHORIZATIONS.md"
+  write_file "$template_dir/AUTHORIZATIONS.md" "$docs_abs/AUTHORIZATIONS.md"
 fi
-if [ -e "$project_abs/WORKLOG.md" ]; then
-  echo "  [skip] $project_abs/WORKLOG.md 已存在（日志只追加，不覆盖）"
+if [ -e "$docs_abs/WORKLOG.md" ]; then
+  echo "  [skip] $docs_abs/WORKLOG.md 已存在（日志只追加，不覆盖）"
 else
-  write_file "$template_dir/WORKLOG.md" "$project_abs/WORKLOG.md"
+  write_file "$template_dir/WORKLOG.md" "$docs_abs/WORKLOG.md"
 fi
 write_file "$template_dir/L2.md" "$l2_dir/$slug.md"
 
@@ -165,9 +160,9 @@ fi
 
 echo
 echo "完成。下一步："
-echo "  1. 补全 $project_abs/PROJECT_BRAIN.md 的架构、不变量、验证命令"
+echo "  1. 补全 $docs_abs/PROJECT_BRAIN.md 的架构、不变量、验证命令"
 echo "  2. 补全 $project_abs/AGENTS.md 的雷区与指针"
-echo "  3. 在 $project_abs/AUTHORIZATIONS.md 确认本轮范围信封（G1 时由用户批准）"
+echo "  3. 在 $docs_abs/AUTHORIZATIONS.md 确认本轮范围信封（G1 时由用户批准）"
 echo "  4. 各角色填好 report-meta 后运行 $repo_root/scripts/finish-report.sh --report <报告>"
 echo "  5. 补全 $l2_dir/$slug.md 的项目专属信号"
 echo "  6. 新开 Claude Code 会话让 @AGENTS.md 生效"

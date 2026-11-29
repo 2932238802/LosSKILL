@@ -28,8 +28,9 @@
 #
 # 选项：
 #   --report PATH      必填（--backfill 模式下不需要）
-#   --worklog PATH     默认 <项目根>/WORKLOG.md（未给 --project-root 时为 ./WORKLOG.md）
-#   --ledger PATH      默认 <项目根>/AUTHORIZATIONS.md
+#   --worklog PATH     默认 <项目根>/LosAngelousDocs/WORKLOG.md；项目根存在时回退
+#   --ledger PATH      默认 <项目根>/LosAngelousDocs/AUTHORIZATIONS.md；项目根存在时回退
+#   --docs DIR         文档根（默认 LosAngelousDocs）
 #   --project-root DIR 项目根；用于解析 WORKLOG / AUTHORIZATIONS 默认路径
 #   --role / --gate / --cr / --task / --status / --action / --commit   覆盖解析结果
 #   --backfill         只回填台账：要求同时给 --auth 与 --commit
@@ -51,6 +52,7 @@ worklog_script="$repo_root/scripts/worklog.sh"
 report=""
 worklog="WORKLOG.md"
 ledger="AUTHORIZATIONS.md"
+docs_dir="LosAngelousDocs"
 worklog_set=0
 ledger_set=0
 project_root=""
@@ -81,6 +83,7 @@ while [ "$#" -gt 0 ]; do
     --worklog)       [ "$#" -ge 2 ] || { echo "Error: --worklog 需要路径" >&2; exit 2; }; worklog="$2"; worklog_set=1; shift 2 ;;
     --ledger)        [ "$#" -ge 2 ] || { echo "Error: --ledger 需要路径" >&2; exit 2; }; ledger="$2"; ledger_set=1; shift 2 ;;
     --project-root)  [ "$#" -ge 2 ] || { echo "Error: --project-root 需要路径" >&2; exit 2; }; project_root="$2"; shift 2 ;;
+    --docs)          [ "$#" -ge 2 ] || { echo "Error: --docs 需要路径" >&2; exit 2; }; docs_dir="$2"; shift 2 ;;
     --backfill)      backfill=1; shift ;;
     --auth)          [ "$#" -ge 2 ] || { echo "Error: --auth 需要 ID" >&2; exit 2; }; backfill_auth="$2"; shift 2 ;;
     --role)          [ "$#" -ge 2 ] || { echo "Error: --role 需要值" >&2; exit 2; }; role_override="$2"; shift 2 ;;
@@ -99,12 +102,31 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+resolve_record() {
+  local n="$1"
+  if [ -f "$docs_dir/$n" ]; then
+    printf "%s" "$docs_dir/$n"; return 0
+  fi
+  if [ -f "$project_root/$n" ]; then
+    printf "%s" "$project_root/$n"; return 0
+  fi
+  if [ -d "$docs_dir" ]; then
+    printf "%s" "$docs_dir/$n"
+  else
+    printf "%s" "$project_root/$n"
+  fi
+}
+
 # --project-root 只解析默认路径；显式 --worklog / --ledger 优先
 if [ -n "$project_root" ]; then
   [ -d "$project_root" ] || { echo "Error: 项目根不存在：$project_root" >&2; exit 2; }
   project_root="$(cd "$project_root" && pwd)"
-  [ "$worklog_set" -eq 1 ] || worklog="$project_root/WORKLOG.md"
-  [ "$ledger_set" -eq 1 ] || ledger="$project_root/AUTHORIZATIONS.md"
+  case "$docs_dir" in
+    /*|[A-Za-z]:*) ;;
+    *) docs_dir="$project_root/$docs_dir" ;;
+  esac
+  [ "$worklog_set" -eq 1 ] || worklog="$(resolve_record WORKLOG.md)"
+  [ "$ledger_set" -eq 1 ] || ledger="$(resolve_record AUTHORIZATIONS.md)"
 fi
 
 # --backfill：只回填台账里某条 AUTH 的 commit hash，不解析报告

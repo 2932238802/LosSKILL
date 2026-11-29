@@ -176,8 +176,10 @@ while IFS= read -r -d '' entry; do
   elif [ -f "$entry" ]; then
     case "$name" in
       WORKLOG.md|AUTHORIZATIONS.md|PROJECT_BRAIN.md)
-        # 记录根默认项目根；文档根属存量兼容（legacy），不按未登记文件拦截
-        warn "记录文件在文档根：$name（legacy；建议移到项目根）"
+        # 记录根默认文档根；项目根为存量兼容（legacy）
+        if [ -n "$project_root_abs" ] && [ -f "$project_root_abs/$name" ]; then
+          warn "记录文件同时存在于文档根与项目根：$name（以文档根为准）"
+        fi
         ;;
       *)
         contains "$name" "${declared_files[@]}" || err "未登记文件：$name（新增路径需在 DOCS_CONTRACT.md 登记并经用户批准）"
@@ -259,14 +261,14 @@ g1_confirmed() {
   grep -qE 'G1[[:space:]]*已确认[[:space:]]*\**[[:space:]]*(：|:)[[:space:]]*\**[[:space:]]*是' "$doc_root/STATUS.md" 2>/dev/null
 }
 
-# 记录根：默认项目根；存量项目允许文档根（legacy）
+# 记录根：默认文档根；存量项目允许项目根（legacy）
 record_file() {
   local n="$1"
-  if [ -n "$project_root_abs" ] && [ -f "$project_root_abs/$n" ]; then
-    printf '%s' "$project_root_abs/$n"; return 0
-  fi
   if [ -f "$doc_root/$n" ]; then
     printf '%s' "$doc_root/$n"; return 0
+  fi
+  if [ -n "$project_root_abs" ] && [ -f "$project_root_abs/$n" ]; then
+    printf '%s' "$project_root_abs/$n"; return 0
   fi
   return 1
 }
@@ -314,9 +316,9 @@ if [ "$gate" = "g2.5" ]; then
     worklog_has_gate "G2.5" "$cr" \
       || err "G2.5：WORKLOG 没有 G2.5 行（$cr）（Steward 合并增量后必须记一行）"
   fi
-  if [ -n "$project_root_abs" ] && [ -f "$project_root_abs/PROJECT_BRAIN.md" ]; then :;
-  elif [ -f "$doc_root/PROJECT_BRAIN.md" ]; then :;
-  else warn "G2.5：找不到 PROJECT_BRAIN.md（项目根或文档根）"; fi
+  if [ -f "$doc_root/PROJECT_BRAIN.md" ]; then :;
+  elif [ -n "$project_root_abs" ] && [ -f "$project_root_abs/PROJECT_BRAIN.md" ]; then :;
+  else warn "G2.5：找不到 PROJECT_BRAIN.md（文档根或项目根）"; fi
 fi
 
 if [ "$gate" = "g3.5" ]; then

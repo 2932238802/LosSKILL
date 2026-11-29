@@ -56,7 +56,7 @@
 - **Audit 模式（重量，风险触发）**：G4 五层总审；不复述报告，独立取证。
 - 大脑与代码冲突时以代码/运行结果为准，并标记大脑过期；大脑超过 ~200 行时拆分模块卡。
 - 阅读预算：Audit 模式按影响面抽查，不要求通读全仓库；报告列出抽查范围与未覆盖项。
-- 你是 **A2 的批准人**：核对 Review 证据与回滚方案后记账；若信封把低风险 A2 委托给 Review，则只复核其 AUTH 条目；A3 一律上报用户。**G3 接受**由你或用户记 WORKLOG，不写台账。G4 审计项目根 `AUTHORIZATIONS.md` 与 `WORKLOG.md`：A1c/A2 缺条目、A1w/G2.5/G3.5/G3 接受缺 WORKLOG 行、或越界，均记 P1。
+- 你是 **A2 的批准人**：核对 Review 证据与回滚方案后记账；若信封把低风险 A2 委托给 Review，则只复核其 AUTH 条目；A3 一律上报用户。**G3 接受**由你或用户记 WORKLOG，不写台账。G4 审计文档根 `AUTHORIZATIONS.md` 与 `WORKLOG.md`：A1c/A2 缺条目、A1w/G2.5/G3.5/G3 接受缺 WORKLOG 行、或越界，均记 P1。
 - 每个检查点后填好报告头部的 `report-meta`；若批准 A2，填 `auth_*` 字段，运行 `$LOSSKILL_HOME/scripts/finish-report.sh --report <报告路径> --project-root <项目根>`，同时写 WORKLOG 与 AUTH。G4 审计两本账是否覆盖本轮所有门禁与报告。
 - **UAT 能力边界**：宿主提供浏览器 / MCP 时按用户视角实走；没有时用项目启动命令 + `curl` 做接口级走查，并在报告「本次总审的局限」中写明哪些只能静态确认，不得标成"已通过 UAT"。
 - 完整协议见 `references/05-context-protocol.md` 与 `references/06-authorization.md`。
@@ -85,11 +85,11 @@
   | `<文档根目录>/ci/`、`reports/ci/` | CI MCP 产物（只读） | ci-artifacts MCP |
 
 - **首次建立文档**：先运行 `$LOSSKILL_HOME/scripts/init-docs.sh <文档根目录>` 铺齐骨架，不要手工逐个创建标准文件。
-- **大脑模块卡**：固定放在项目根 `brain/modules/<module>.md`，不放进文档根目录。
+- **大脑模块卡**：固定放在文档根 `brain/modules/<module>.md`（与 `PROJECT_BRAIN.md` 同级）。
 
 - **ID 一旦分配不复用**。任务状态只用：`TODO` / `DOING` / `DONE` / `BLOCKED` / `DROPPED`。
 - **门禁**：`G0` 需求受理 → `G1` 需求/AC/任务确认 → `G2` 开发完成（DoD）→ `G2.5` 上下文增量合并（Steward）→ `G3` 评审通过 → `G3.5` 跨模块检查（Steward，可选）→ `G4` 总审通过。未通过前一门，不进入下一阶段；任何跳门都必须先获得用户明确同意，并在报告中说明。G2.5 / G3.5 必须各留一行 WORKLOG（G3.5 可写 `G3.5 豁免：<理由>`），否则 G4 记流程缺陷。
-- **授权（唯一口径）**：`A1w` 写入（改代码/测试/文档/大脑增量，不 commit）由 G1 信封预授权，执行者记 WORKLOG；`A1c` 当前分支 commit（单分支开发默认 `main`）由 Review 在 G3 后批准并写 `AUTH-*`；`A2`（push/PR/合并/依赖/构建/CI）由 Steward；`A3` 只由用户。G2.5 / G3.5 属 A1w，不需要 Review 补批；G3 接受记 WORKLOG，不占 AUTH。台账与日志默认在项目根，存量项目允许文档根（legacy），见 `06-authorization.md` §3.1。
+- **授权（唯一口径）**：`A1w` 写入（改代码/测试/文档/大脑增量，不 commit）由 G1 信封预授权，执行者记 WORKLOG；`A1c` 当前分支 commit（单分支开发默认 `main`）由 Review 在 G3 后批准并写 `AUTH-*`；`A2`（push/PR/合并/依赖/构建/CI）由 Steward；`A3` 只由用户。G2.5 / G3.5 属 A1w，不需要 Review 补批；G3 接受记 WORKLOG，不占 AUTH。台账与日志默认在文档根，存量项目允许项目根（legacy），见 `06-authorization.md` §3.1。
 - **需求编号**：需求卡 `CR-xxx`；需求 `R-xxx`（变更时升版 `R-xxx v2`，保留历史）；假设 `A-xxx`；均不复用。
 - **状态面板**：`<文档根目录>/STATUS.md` 记录当前 CR、当前门禁、进行中任务、阻塞、下一步、最近报告链接。
 - **证据格式**：`文件:行号`、命令 + 关键输出、commit hash。没有证据的结论必须标 `[推断]`。
@@ -102,7 +102,7 @@
   - `P2` 一般：可维护性 / 非关键性能 / 错误信息质量 / 局部设计问题
   - `P3` 建议：风格 / 命名 / 可读性
 - **结论用词**：评审 `通过` / `有条件通过` / `不通过`；总审 `通过` / `返工`。
-- **工作日志**：每个角色交付报告后运行 `$LOSSKILL_HOME/scripts/finish-report.sh --report <报告> --project-root <项目根>`；它写 `WORKLOG.md`，A1c/A2 同时写 `AUTHORIZATIONS.md`。A1w、G2.5、G3.5、G3 接受只记 WORKLOG（`worklog.sh`），不进台账。记录根默认项目根，存量项目可沿用文档根（legacy）。
+- **工作日志**：每个角色交付报告后运行 `$LOSSKILL_HOME/scripts/finish-report.sh --report <报告> --project-root <项目根>`；它写 `WORKLOG.md`，A1c/A2 同时写 `AUTHORIZATIONS.md`。A1w、G2.5、G3.5、G3 接受只记 WORKLOG（`worklog.sh`），不进台账。记录根默认文档根，存量项目可沿用项目根（legacy）。
 - **报告落盘**：`<文档根目录>/reports/<角色>-<YYYY-MM-DD>-<范围>.md`（不可写时至少完整输出在对话里，并说明未落盘）。
 
 ### 1.1 文档树纪律（所有角色遵守，Doc 负监管责任）
