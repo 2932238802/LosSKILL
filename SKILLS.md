@@ -263,6 +263,7 @@ python3 scripts/capability_index.py brief --cwd .
 | Skill | 何时用（触发信号） | 产出 | 不用于 | 路径 |
 |---|---|---|---|---|
 <!-- new-skill-rows -->
+| [`project-distill`](skills/project-distill/SKILL.md) | 用户说要学习/参考另一个项目的结构设计，或要求把某项目蒸馏成开发参考索引 | 结构地图 + 设计模式卡 + 任务索引（带 路径:行号 证据） | 抄代码/生成实现、替代官方文档、无授权私有仓库分析 | `skills/project-distill/` |
 
 ---
 
