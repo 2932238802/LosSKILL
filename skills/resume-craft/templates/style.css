@@ -1,0 +1,109 @@
+/* 简历版式：固定网格。改这个文件等于换版式，改 content.yml 才是改内容。
+   尺寸与 references/layout-tokens.md 的变量表一一对应。 */
+
+@page { size: A4; margin: 0; }
+
+:root {
+  --page-w: 210mm;
+  --page-h: 297mm;
+  --pad-t: 16mm;
+  --pad-b: 14mm;
+  --pad-x: 16mm;
+
+  --fs-name: 19pt;
+  --fs-sec: 11.5pt;
+  --fs-body: 10pt;
+  --fs-meta: 9pt;
+
+  --lh-body: 1.5;
+  --gap-sec: 9pt;
+  --gap-item: 3.5pt;
+  --gap-head: 2pt;
+
+  --indent-bullet: 12pt;
+  --indent-text: 10pt;
+
+  --ink: #1a1a1a;
+  --sub: #666666;
+  --line: #d8d8d8;
+  --accent: #2c4a6e;
+
+  /* 把微软雅黑放最前：Chromium 对可变字体（NotoSansSC-VF）做子集时，
+     会把「目」之类常见字映射成康熙部首码位，导出的文字层无法被招聘系统正确解析。 */
+  --font-cjk: "Microsoft YaHei", "Source Han Sans SC", "Noto Sans SC", sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font: var(--fs-body)/var(--lh-body) var(--font-cjk);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  width: var(--page-w);
+  height: var(--page-h);
+  padding: var(--pad-t) var(--pad-x) var(--pad-b);
+  overflow: hidden;
+  position: relative;
+  break-after: page;
+}
+.page:last-child { break-after: auto; }
+
+/* ---- 头部 ---- */
+.header { margin-bottom: 6pt; }
+.name {
+  font-size: var(--fs-name);
+  font-weight: 700;
+  letter-spacing: 0.5pt;
+  line-height: 1.2;
+}
+.tagline { font-size: var(--fs-body); color: var(--ink); margin-top: 3pt; }
+.contacts { font-size: var(--fs-meta); color: var(--sub); margin-top: 2pt; }
+.contacts span + span::before { content: "  |  "; color: var(--line); }
+
+/* ---- 模块 ---- */
+.sec-title {
+  font-size: var(--fs-sec);
+  font-weight: 700;
+  color: var(--accent);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 3px;
+  margin: var(--gap-sec) 0 5px;
+}
+.sec-title:first-child { margin-top: 0; }
+
+/* ---- 条目 ---- */
+.item { margin-bottom: var(--gap-item); break-inside: avoid; page-break-inside: avoid; }
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: var(--gap-head);
+}
+.head-left { min-width: 0; }
+.org { font-weight: 700; }
+.role { font-weight: 400; }
+.stack { font-size: var(--fs-meta); color: var(--sub); }
+.time { font-size: var(--fs-meta); color: var(--sub); white-space: nowrap; flex: none; }
+
+.subhead {
+  font-weight: 700;
+  font-size: var(--fs-body);
+  margin: 3pt 0 2pt;
+}
+
+/* ---- 正文 ---- */
+ul { margin: 0 0 0 var(--indent-bullet); padding: 0; list-style: none; }
+li {
+  padding-left: var(--indent-text);
+  text-indent: calc(-1 * var(--indent-text));   /* 悬挂缩进：圆点顶格，折行对齐正文 */
+  text-align: justify;
+  text-justify: inter-character;
+}
+/* 圆点必须是行内元素：伪元素或绝对定位会让它在 PDF 文字层里排到句末，
+   招聘系统按位置重建文本时就变成「……逻辑·」。 */
+.dot { color: var(--accent); margin-right: 3pt; }

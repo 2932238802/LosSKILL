@@ -83,6 +83,27 @@ def collect_lines(page_layout) -> list[Line]:
 
     walk(page_layout)
     out.sort(key=lambda l: (-round(l.y1, 0), l.x0))
+    return merge_bullet_glyphs(out)
+
+
+def merge_bullet_glyphs(lines: list[Line]) -> list[Line]:
+    """HTML 渲染出的 PDF 里，li::before 生成的圆点常是独立文字对象。
+
+    它会被当成单独一行（宽 10pt、填充比 0.02），并把真正的正文挤成「结构行」。
+    这里把「只有一个圆点字符」的行并回同一基线的正文行。
+    """
+    out: list[Line] = []
+    pending: Line | None = None
+    for ln in lines:
+        is_glyph = len(ln.text) <= 1 and ln.text[:1] in BULLET_CHARS
+        if is_glyph:
+            pending = ln
+            continue
+        if pending is not None and abs(pending.y0 - ln.y0) < 3.0:
+            ln = Line(pending.text + ln.text, min(pending.x0, ln.x0), ln.x1,
+                      min(pending.y0, ln.y0), max(pending.y1, ln.y1), ln.size)
+        pending = None
+        out.append(ln)
     return out
 
 
