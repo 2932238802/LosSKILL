@@ -64,7 +64,9 @@ body {
 .page:last-child { break-after: auto; }
 
 /* ---- 头部：姓名、意向、联系方式居中；原模板此处有 21×23mm 头像位，默认不用 ---- */
-.header { text-align: center; margin-bottom: 10pt; }
+.header { text-align: center; margin-bottom: 10pt; position: relative; }
+.header.has-photo { padding-right: 28mm; text-align: left; }
+.photo { position: absolute; right: 0; top: 0; width: 21mm; height: 23mm; object-fit: cover; }
 .name {
   font-size: var(--fs-name);
   font-weight: 700;
@@ -90,29 +92,25 @@ body {
 /* ---- 条目 ---- */
 .item { margin-bottom: var(--gap-item); break-inside: avoid; page-break-inside: avoid; }
 
+/* 时间 / 机构 / 职位一律左对齐：时间占固定宽度的首列，后两者顺次排。
+   没有 time 的条目（荣誉、证书）不占该列，直接从版心左边界起排。 */
 .head {
-  display: grid;
-  grid-template-columns: var(--col-time) 1fr auto;
+  display: flex;
   align-items: baseline;
-  column-gap: 8pt;
+  gap: 8pt;
   margin-bottom: var(--gap-head);
 }
 .time {
-  grid-column: 1;
+  flex: 0 0 88pt;
   font-size: var(--fs-meta);
   color: #000;
   white-space: nowrap;
 }
-.org { grid-column: 2; font-weight: 700; color: var(--ink); min-width: 0; }
+.org { font-weight: 700; color: var(--ink); min-width: 0; }
 .org-main { font-weight: 700; color: var(--ink); }
 .stack { font-weight: 400; color: var(--sub); margin-left: 6pt; }
-.role {
-  grid-column: 3;
-  font-weight: 700;
-  color: var(--ink);
-  text-align: right;
-  white-space: nowrap;
-}
+.role { font-weight: 700; color: var(--ink); white-space: nowrap; }
+.role::before { content: " · "; color: #999; font-weight: 400; }
 
 .subhead {
   font-weight: 700;

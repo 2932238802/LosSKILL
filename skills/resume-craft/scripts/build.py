@@ -80,10 +80,13 @@ def esc(value) -> str:
     return html.escape("" if value is None else str(value), quote=False)
 
 
-def render_header(meta: dict) -> str:
+def render_header(meta: dict, photo_href: str | None = None) -> str:
     contacts = meta.get("contacts") or []
     spans = "".join(f"<span>{esc(c)}</span>" for c in contacts)
-    out = ['<div class="header">']
+    cls = "header has-photo" if photo_href else "header"
+    out = [f'<div class="{cls}">']
+    if photo_href:
+        out.append(f'  <img class="photo" src="{esc(photo_href)}" alt="">')
     if meta.get("name"):
         out.append(f'  <div class="name">{esc(meta["name"])}</div>')
     if meta.get("tagline"):
@@ -96,25 +99,25 @@ def render_header(meta: dict) -> str:
 
 def render_item(item: dict) -> str:
     parts = ['<div class="item">']
-    time_html = f'<span class="time">{esc(item["time"])}</span>' if item.get("time") else ""
 
-    # 条目行的 DOM 固定为 time / org / role 三个并列 span：
-    # 默认版式靠 CSS 的 order 把时间挪到右边；三列模板（时间在左）直接按 DOM 顺序排。
-    org_html = ""
+    # 条目行：time / org / role 三个 span 顺序排列，靠 CSS 决定左对齐还是分列。
+    # 没有 time 的条目（荣誉、证书这类）不占时间列，直接从版心左边界起排 ——
+    # 否则会被网格塞进第 2 列，看起来像一段莫名缩进。
+    head_parts = []
+    if item.get("time"):
+        head_parts.append(f'<span class="time">{esc(item["time"])}</span>')
     if item.get("line"):
-        org_html = f'<span class="org">{esc(item["line"])}</span>'
+        head_parts.append(f'<span class="org">{esc(item["line"])}</span>')
     elif any(item.get(k) for k in ("org", "role", "stack")):
-        inner = ""
         if item.get("org"):
-            inner += f'<span class="org-main">{esc(item["org"])}</span>'
-        if item.get("stack"):
-            inner += f'<span class="stack">{esc(item["stack"])}</span>'
-        org_html = f'<span class="org">{inner}</span>'
+            head_parts.append(f'<span class="org"><span class="org-main">{esc(item["org"])}</span>'
+                              + (f'<span class="stack">{esc(item["stack"])}</span>' if item.get("stack") else "")
+                              + "</span>")
         if item.get("role"):
-            org_html += f'<span class="role">{esc(item["role"])}</span>'
+            head_parts.append(f'<span class="role">{esc(item["role"])}</span>')
 
-    if org_html or time_html:
-        parts.append(f'  <div class="head">{time_html}{org_html}</div>')
+    if head_parts:
+        parts.append(f'  <div class="head">{"".join(head_parts)}</div>')
 
     if item.get("subhead"):
         parts.append(f'  <div class="subhead">{esc(item["subhead"])}</div>')
@@ -151,18 +154,20 @@ def render_page(sections: list, header_html: str = "") -> str:
     return "\n".join(out)
 
 
-def build_html(doc: dict, mask: bool, css_href: str) -> str:
+def build_html(doc: dict, mask: bool, css_href: str, photo_href: str | None = None) -> str:
     meta = dict(doc.get("meta") or {})
     if mask:
         m = doc.get("mask") or {}
         for key in ("name", "tagline", "contacts"):
             if key in m:
                 meta[key] = m[key]
+        # 打码版一律不放头像
+        photo_href = None
 
     pages = doc.get("pages") or []
     parts = []
     for idx, sections in enumerate(pages):
-        parts.append(render_page(sections, render_header(meta) if idx == 0 else ""))
+        parts.append(render_page(sections, render_header(meta, photo_href) if idx == 0 else ""))
     title = esc(meta.get("name") or "简历")
     return HTML_HEAD.format(title=title, css=css_href) + "\n".join(parts) + HTML_TAIL
 
@@ -251,9 +256,22 @@ def main() -> int:
     if css_src.resolve() != css_dst.resolve():
         css_dst.write_text(css_src.read_text(encoding="utf-8"), encoding="utf-8")
 
+    # 头像：相对 content.yml 解析，复制进产物目录，HTML 用相对路径引用
+    photo_href = None
+    photo = (doc.get("meta") or {}).get("photo")
+    if photo:
+        photo_src = (src.parent / photo)
+        if not photo_src.exists():
+            sys.stderr.write(f"头像找不到：{photo_src}\n")
+            return 1
+        assets = out_dir / "assets"
+        assets.mkdir(exist_ok=True)
+        (assets / photo_src.name).write_bytes(photo_src.read_bytes())
+        photo_href = f"assets/{photo_src.name}"
+
     suffix = "-masked" if a.mask else ""
     html_path = out_dir / f"index{suffix}.html"
-    html_path.write_text(build_html(doc, a.mask, "style.css"), encoding="utf-8")
+    html_path.write_text(build_html(doc, a.mask, "style.css", photo_href), encoding="utf-8")
     print(f"html: {html_path}")
 
     if a.pdf:

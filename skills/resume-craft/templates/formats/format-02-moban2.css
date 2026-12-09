@@ -72,7 +72,9 @@ body {
 }
 
 /* ---- 头部：姓名左对齐，下面一行蓝色意向，再一行灰字联系方式 ---- */
-.header { margin-bottom: 12pt; }
+.header { margin-bottom: 12pt; position: relative; }
+.header.has-photo { padding-right: 28mm; }
+.photo { position: absolute; right: 0; top: 0; width: 22mm; height: 24mm; object-fit: cover; }
 .name {
   font-size: var(--fs-name);
   font-weight: 700;
@@ -129,24 +131,24 @@ body {
 /* ---- 条目：机构在左，时间在右 ---- */
 .item { margin-bottom: var(--gap-item); break-inside: avoid; page-break-inside: avoid; }
 
+/* 时间 / 机构 / 职位一律左对齐，时间占固定首列；无 time 的条目从版心左边界起排 */
 .head {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 8pt;
   margin-bottom: var(--gap-head);
+}
+.time {
+  flex: 0 0 88pt;
+  font-size: var(--fs-meta);
+  color: #888;
+  white-space: nowrap;
 }
 .org { font-weight: 700; color: var(--ink); }
 .org-main { font-weight: 700; color: var(--ink); }
 .stack { font-weight: 400; color: var(--muted); margin-left: 6pt; }
 .role { font-weight: 400; color: var(--muted); }
 .role::before { content: " · "; color: #bbb; }
-.time {
-  font-size: var(--fs-meta);
-  color: #888;
-  white-space: nowrap;
-  order: 9;
-  margin-left: auto;
-}
 
 .subhead { font-weight: 700; color: var(--ink); margin: 4pt 0 2pt; }
 

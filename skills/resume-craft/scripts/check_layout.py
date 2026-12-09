@@ -139,7 +139,15 @@ def analyse(path: str, min_fill: float, min_page_fill: float,
         pw, ph = page.bbox[2] - page.bbox[0], page.bbox[3] - page.bbox[1]
         left, right = min(l.x0 for l in lines), max(l.x1 for l in lines)
         top, bottom = max(l.y1 for l in lines), min(l.y0 for l in lines)
-        tw = right - left or 1.0
+        # 正文宽不能直接取「文字并集宽度」：条目若全部右端留空（比如改成左对齐
+        # 之后没有内容顶到右边界），并集会变窄，分母一小，填充比就虚高。
+        # 默认按对称页边距推算版心宽，再与实测并集取大值。
+        union_w = right - left
+        derived_w = pw - 2 * left
+        tw = max(union_w, derived_w) or 1.0
+        rep.setdefault("text_width_note", {})[pno] = {
+            "union": round(union_w, 1), "derived": round(derived_w, 1), "used": round(tw, 1),
+        }
         for l in lines:
             l.fill = round(l.width / tw, 3)
 
