@@ -263,6 +263,7 @@ python3 scripts/capability_index.py brief --cwd .
 | Skill | 何时用（触发信号） | 产出 | 不用于 | 路径 |
 |---|---|---|---|---|
 <!-- new-skill-rows -->
+| [`resume-craft`](skills/resume-craft/SKILL.md) | 「改简历」「帮我改简历」「简历润色」「美化简历」「压到一页」「按这个 JD / 模板改」；含代别人改简历 | 可投递 PDF + 可编辑源文件 + 改动说明 + 待补事实清单，版式过 `check_layout.py`（不达标条=0、每页纵向填充≥95%） | 写求职信 / 面试模拟 / 职业规划 / 薪资谈判；写项目 README 或技术文档 | `skills/resume-craft/` |
 | [`project-distill`](skills/project-distill/SKILL.md) | 用户说要学习/参考另一个项目的结构设计，或要求把某项目蒸馏成开发参考索引 | 结构地图 + 设计模式卡 + 任务索引（带 路径:行号 证据） | 抄代码/生成实现、替代官方文档、无授权私有仓库分析 | `skills/project-distill/` |
 
 ---
