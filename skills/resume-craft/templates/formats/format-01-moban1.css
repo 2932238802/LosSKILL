@@ -1,0 +1,132 @@
+/* 版式格式 01 —— 三列式（时间 / 机构 / 职位），取自 moban-1
+ *
+ * 网格实测自原 PDF（原文件是 A4 放大 1.0338 倍导出，下面已换算回 A4 单位）：
+ *   页边距  左右 7.7mm，上 10.8mm
+ *   正文宽  194.5mm
+ *   姓名    16.6pt 粗体
+ *   模块标题 11.6pt 粗体 #284967，标题下通栏 1pt 细线
+ *   正文    9.4pt #555，行距 16pt（约 1.7 倍）
+ *   条目行  时间列固定 190pt，机构列自适应，职位列右对齐
+ *   字体    微软雅黑 + Arial
+ *
+ * 与默认 style.css 的差别：条目行是三列网格，时间在左。DOM 不变
+ * （build.py 输出 time / org / role 三个并列 span），只靠 CSS 重排。
+ */
+
+@page { size: A4; margin: 0; }
+
+:root {
+  --page-w: 210mm;
+  --page-h: 297mm;
+  --pad-t: 10.8mm;
+  --pad-b: 12mm;
+  --pad-x: 7.7mm;
+
+  --fs-name: 16.6pt;
+  --fs-sec: 11.6pt;
+  --fs-body: 9.4pt;
+  --fs-meta: 9.4pt;
+
+  --lh-body: 1.7;
+  --gap-sec: 11pt;
+  --gap-item: 4pt;
+  --gap-head: 2pt;
+
+  --indent-bullet: 0pt;
+  --indent-text: 10pt;
+
+  --col-time: 190pt;
+
+  --ink: #333333;
+  --sub: #555555;
+  --line: #284967;
+  --accent: #284967;
+
+  --font-cjk: "Microsoft YaHei", "Source Han Sans SC", sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font: var(--fs-body)/var(--lh-body) var(--font-cjk);
+  color: var(--sub);
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  width: var(--page-w);
+  height: var(--page-h);
+  padding: var(--pad-t) var(--pad-x) var(--pad-b);
+  overflow: hidden;
+  position: relative;
+  break-after: page;
+}
+.page:last-child { break-after: auto; }
+
+/* ---- 头部：姓名、意向、联系方式居中；原模板此处有 21×23mm 头像位，默认不用 ---- */
+.header { text-align: center; margin-bottom: 10pt; }
+.name {
+  font-size: var(--fs-name);
+  font-weight: 700;
+  color: #000;
+  letter-spacing: 1pt;
+  line-height: 1.3;
+}
+.tagline { font-size: var(--fs-body); color: var(--ink); margin-top: 4pt; }
+.contacts { font-size: var(--fs-meta); color: var(--ink); margin-top: 4pt; }
+.contacts span + span::before { content: "        "; }
+
+/* ---- 模块标题：蓝色字 + 通栏细线 ---- */
+.sec-title {
+  font-size: var(--fs-sec);
+  font-weight: 700;
+  color: var(--accent);
+  border-bottom: 1pt solid var(--line);
+  padding-bottom: 4pt;
+  margin: var(--gap-sec) 0 8pt;
+}
+.sec-title:first-child { margin-top: 0; }
+
+/* ---- 条目 ---- */
+.item { margin-bottom: var(--gap-item); break-inside: avoid; page-break-inside: avoid; }
+
+.head {
+  display: grid;
+  grid-template-columns: var(--col-time) 1fr auto;
+  align-items: baseline;
+  column-gap: 8pt;
+  margin-bottom: var(--gap-head);
+}
+.time {
+  grid-column: 1;
+  font-size: var(--fs-meta);
+  color: #000;
+  white-space: nowrap;
+}
+.org { grid-column: 2; font-weight: 700; color: var(--ink); min-width: 0; }
+.org-main { font-weight: 700; color: var(--ink); }
+.stack { font-weight: 400; color: var(--sub); margin-left: 6pt; }
+.role {
+  grid-column: 3;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.subhead {
+  font-weight: 700;
+  color: var(--ink);
+  margin: 4pt 0 2pt;
+}
+
+/* ---- 正文：原模板圆点缩进 5.4pt、折行回到页边；这里改成悬挂缩进，
+       折行与正文对齐，行宽才稳定可测 ---- */
+ul { margin: 0; padding: 0; list-style: none; }
+li {
+  padding-left: var(--indent-text);
+  text-indent: calc(-1 * var(--indent-text));
+  text-align: justify;
+  text-justify: inter-character;
+}
+.dot { color: var(--accent); margin-right: 4pt; }

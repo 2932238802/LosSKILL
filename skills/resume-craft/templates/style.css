@@ -79,16 +79,16 @@ body {
 
 .head {
   display: flex;
-  justify-content: space-between;
   align-items: baseline;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: var(--gap-head);
 }
-.head-left { min-width: 0; }
 .org { font-weight: 700; }
-.role { font-weight: 400; }
-.stack { font-size: var(--fs-meta); color: var(--sub); }
-.time { font-size: var(--fs-meta); color: var(--sub); white-space: nowrap; flex: none; }
+.org-main { font-weight: 700; }
+.role { font-weight: 400; white-space: nowrap; }
+.stack { font-size: var(--fs-meta); color: var(--sub); font-weight: 400; margin-left: 4pt; }
+/* DOM 顺序是 time / org / role，默认版式把时间推到最右 */
+.time { font-size: var(--fs-meta); color: var(--sub); white-space: nowrap; order: 9; margin-left: auto; }
 
 .subhead {
   font-weight: 700;

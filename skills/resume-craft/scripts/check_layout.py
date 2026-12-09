@@ -126,7 +126,8 @@ def group_points(lines: list[Line], wrap_fill: float = 0.95) -> list[Point]:
     return points
 
 
-def analyse(path: str, min_fill: float, min_page_fill: float) -> dict:
+def analyse(path: str, min_fill: float, min_page_fill: float,
+            pad_t: float | None = None, pad_b: float | None = None) -> dict:
     rep = {"file": path, "min_fill": min_fill, "min_page_fill": min_page_fill, "pages": []}
 
     for pno, page in enumerate(extract_pages(path), start=1):
@@ -152,21 +153,36 @@ def analyse(path: str, min_fill: float, min_page_fill: float) -> dict:
 
         multi = [p for p in bullets if p.n_lines > 1]
         thin = [p for p in bullets if worst(p) < min_fill]
-        vfill = round((top - bottom) / ph, 3)
         secs = [l for l in lines if 11.0 <= l.size <= 14.0 and len(l.text) <= 12]
+
+        # 可用文本区高度：页高减去上下页边距。
+        # 填充率必须按「可用文本区」算，不能按页高算 —— 留白本身要占掉 6%–10%，
+        # 按页高算的话 95% 在正常边距下数学上达不到。
+        pt = pad_t if pad_t is not None else (ph - top)
+        pb = pad_b if pad_b is not None else pt
+        avail_h = max(ph - pt - pb, 1.0)
+        content_h = top - bottom
+        vfill = round(content_h / avail_h, 3)
+        overflow = round(bottom - pb, 1)          # < 0 表示已经压进下边距
+        top_gap = round(ph - top - pt, 1)         # 与设计上边距的偏差
 
         rep["pages"].append({
             "page": pno,
             "page_size_pt": [round(pw, 1), round(ph, 1)],
             "margins_pt": {"left": round(left, 1), "right": round(pw - right, 1),
-                           "top": round(ph - top, 1), "bottom": round(bottom, 1)},
+                           "top": round(ph - top, 1), "bottom": round(bottom, 1),
+                           "pad_top": round(pt, 1), "pad_bottom": round(pb, 1)},
             "text_width_pt": round(tw, 1),
+            "available_height_pt": round(avail_h, 1),
+            "content_height_pt": round(content_h, 1),
             "font_sizes": sorted({l.size for l in lines}),
             "line_count": len(lines),
             "bullet_count": len(bullets),
             "struct_count": len(struct),
             "vertical_fill": vfill,
             "vertical_fill_ok": vfill >= min_page_fill,
+            "bottom_overflow_pt": overflow,
+            "overflow": overflow < 0,
             "body_fill": {
                 "min": round(min((worst(p) for p in bullets), default=1.0), 3),
                 "mean": round(sum(worst(p) for p in bullets) / len(bullets), 3) if bullets else 1.0,
@@ -203,10 +219,15 @@ def render_text(rep: dict) -> str:
             f"页面 {p['page_size_pt'][0]}x{p['page_size_pt'][1]}pt  "
             f"边距 L{m['left']} R{m['right']} T{m['top']} B{m['bottom']}pt  正文宽 {p['text_width_pt']}pt",
             f"字号 {p['font_sizes']}  总行 {p['line_count']}  正文条 {p['bullet_count']}  结构行 {p['struct_count']}",
-            f"纵向填充 {p['vertical_fill']}  {'OK' if p['vertical_fill_ok'] else '不足'}",
+            f"纵向填充 {p['vertical_fill']}  {'OK' if p['vertical_fill_ok'] else '不足'}"
+            f"  （内容 {p['content_height_pt']}pt ÷ 可用文本区 {p['available_height_pt']}pt；"
+            f"下留白 {m['bottom']}pt，设计 {m['pad_bottom']}pt）",
             f"正文填充 min={bf['min']} mean={bf['mean']}  "
             f"折行条={len(p['multi_line_bullets'])}  不达标条={len(p['thin_bullets'])}",
         ]
+        if p.get("overflow"):
+            out.append(f"   [溢出] 内容压进下边距 {-p['bottom_overflow_pt']}pt，需要减掉约 "
+                       f"{(-p['bottom_overflow_pt']) / 16:.1f} 行")
         if p["section_titles"]:
             out.append("模块: " + " / ".join(p["section_titles"]))
         if p["multi_line_bullets"]:
@@ -226,11 +247,13 @@ def main() -> int:
     ap.add_argument("pdf")
     ap.add_argument("--min-fill", type=float, default=0.75)
     ap.add_argument("--min-page-fill", type=float, default=0.95)
+    ap.add_argument("--pad-t", type=float, default=None, help="设计上边距 pt；缺省取实测值")
+    ap.add_argument("--pad-b", type=float, default=None, help="设计下边距 pt；缺省等于上边距")
     ap.add_argument("--out", default=None)
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
 
-    rep = analyse(a.pdf, a.min_fill, a.min_page_fill)
+    rep = analyse(a.pdf, a.min_fill, a.min_page_fill, a.pad_t, a.pad_b)
     body = json.dumps(rep, ensure_ascii=False, indent=2) if a.json else render_text(rep)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as fh:

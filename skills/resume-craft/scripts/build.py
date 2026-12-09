@@ -98,19 +98,23 @@ def render_item(item: dict) -> str:
     parts = ['<div class="item">']
     time_html = f'<span class="time">{esc(item["time"])}</span>' if item.get("time") else ""
 
+    # 条目行的 DOM 固定为 time / org / role 三个并列 span：
+    # 默认版式靠 CSS 的 order 把时间挪到右边；三列模板（时间在左）直接按 DOM 顺序排。
+    org_html = ""
     if item.get("line"):
-        # 单行条（教育、证书这类）：只有一行文字 + 右侧时间，不再走机构行分支，
-        # 否则时间会被渲染两次。
-        parts.append(f'  <div class="head"><div class="head-left">{esc(item["line"])}</div>{time_html}</div>')
+        org_html = f'<span class="org">{esc(item["line"])}</span>'
     elif any(item.get(k) for k in ("org", "role", "stack")):
-        left = []
+        inner = ""
         if item.get("org"):
-            left.append(f'<span class="org">{esc(item["org"])}</span>')
-        if item.get("role"):
-            left.append(f'<span class="role"> · {esc(item["role"])}</span>')
+            inner += f'<span class="org-main">{esc(item["org"])}</span>'
         if item.get("stack"):
-            left.append(f' <span class="stack">{esc(item["stack"])}</span>')
-        parts.append(f'  <div class="head"><div class="head-left">{"".join(left)}</div>{time_html}</div>')
+            inner += f'<span class="stack">{esc(item["stack"])}</span>'
+        org_html = f'<span class="org">{inner}</span>'
+        if item.get("role"):
+            org_html += f'<span class="role">{esc(item["role"])}</span>'
+
+    if org_html or time_html:
+        parts.append(f'  <div class="head">{time_html}{org_html}</div>')
 
     if item.get("subhead"):
         parts.append(f'  <div class="subhead">{esc(item["subhead"])}</div>')
