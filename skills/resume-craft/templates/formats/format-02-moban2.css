@@ -1,0 +1,161 @@
+/* 版式格式 02 —— 左姓名 + 竖条标题 + 双列条目，取自 moban-2
+ *
+ * 网格实测自原 PDF（原文件是 A4 放大 1.0338 倍导出，下面已换算回 A4 单位）：
+ *   页边距  左右 7.7mm，上 12mm
+ *   正文宽  194.5mm（与格式 01 相同）
+ *   姓名    23.2pt #111，左对齐，字距拉开
+ *   求职意向 10.8pt #5695C3（浅蓝）
+ *   模块标题 10.8pt #222，左侧 2.2×12pt 竖条 + 字距拉开 + 通栏发丝线
+ *   正文    9.4pt #555，行距 16pt
+ *   条目行  机构在左、时间在右（两列）
+ *   顶部    2pt 通栏色条
+ *   头像    右上角 22×24mm，带边框
+ */
+
+@page { size: A4; margin: 0; }
+
+:root {
+  --page-w: 210mm;
+  --page-h: 297mm;
+  --pad-t: 12mm;
+  --pad-b: 12mm;
+  --pad-x: 7.7mm;
+
+  --fs-name: 23.2pt;
+  --fs-sec: 10.8pt;
+  --fs-body: 9.4pt;
+  --fs-meta: 9.4pt;
+
+  --lh-body: 1.7;
+  --gap-sec: 11pt;
+  --gap-item: 4.5pt;
+  --gap-head: 2pt;
+
+  --indent-bullet: 0pt;
+  --indent-text: 10pt;
+
+  --ink: #222222;
+  --sub: #555555;
+  --muted: #666666;
+  --line: #d8d8d8;
+  --accent: #5695c3;
+
+  --font-cjk: "Microsoft YaHei", "Source Han Sans SC", sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font: var(--fs-body)/var(--lh-body) var(--font-cjk);
+  color: var(--sub);
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  width: var(--page-w);
+  height: var(--page-h);
+  padding: var(--pad-t) var(--pad-x) var(--pad-b);
+  overflow: hidden;
+  position: relative;
+  break-after: page;
+}
+.page:last-child { break-after: auto; }
+
+/* 顶部通栏色条（原模板 2pt 实心） */
+.page::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%;
+  height: 2pt;
+  background: var(--accent);
+}
+
+/* ---- 头部：姓名左对齐，下面一行蓝色意向，再一行灰字联系方式 ---- */
+.header { margin-bottom: 12pt; }
+.name {
+  font-size: var(--fs-name);
+  font-weight: 700;
+  color: #111;
+  letter-spacing: 4pt;
+  line-height: 1.2;
+}
+.tagline {
+  font-size: var(--fs-sec);
+  color: var(--accent);
+  margin-top: 5pt;
+  letter-spacing: 0.5pt;
+}
+.contacts {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+  margin-top: 4pt;
+}
+/* 分隔线用背景块，不用文字字符 —— 文字字符会进 PDF 文字层，污染 ATS 解析 */
+.contacts span + span { margin-left: 10pt; }
+.contacts span + span::before {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: 9pt;
+  background: #ccc;
+  margin-right: 10pt;
+  vertical-align: -1pt;
+}
+
+/* ---- 模块标题：左侧竖条 + 拉开字距 + 发丝线 ---- */
+.sec-title {
+  position: relative;
+  font-size: var(--fs-sec);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.55em;
+  border-bottom: 1px solid var(--line);
+  padding: 0 0 4pt 11pt;
+  margin: var(--gap-sec) 0 8pt;
+}
+.sec-title:first-child { margin-top: 0; }
+.sec-title::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 2pt;
+  width: 2.2pt;
+  height: 11pt;
+  background: var(--accent);
+  border-radius: 1pt;
+}
+
+/* ---- 条目：机构在左，时间在右 ---- */
+.item { margin-bottom: var(--gap-item); break-inside: avoid; page-break-inside: avoid; }
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: var(--gap-head);
+}
+.org { font-weight: 700; color: var(--ink); }
+.org-main { font-weight: 700; color: var(--ink); }
+.stack { font-weight: 400; color: var(--muted); margin-left: 6pt; }
+.role { font-weight: 400; color: var(--muted); }
+.role::before { content: " · "; color: #bbb; }
+.time {
+  font-size: var(--fs-meta);
+  color: #888;
+  white-space: nowrap;
+  order: 9;
+  margin-left: auto;
+}
+
+.subhead { font-weight: 700; color: var(--ink); margin: 4pt 0 2pt; }
+
+/* ---- 正文 ---- */
+ul { margin: 0; padding: 0; list-style: none; }
+li {
+  padding-left: var(--indent-text);
+  text-indent: calc(-1 * var(--indent-text));
+  text-align: justify;
+  text-justify: inter-character;
+}
+.dot { color: var(--ink); margin-right: 4pt; }
