@@ -19,6 +19,7 @@ description: |
 | `references/05-context-protocol.md` | 上下文协议 | 所有角色开工第 0 步；大脑 / 增量 / 阅读预算 / 会话复用 |
 | `references/06-authorization.md` | 授权协议 | 范围信封 / A1w / A1c / A2 / A3 / 台账 / G3 接受 |
 | `references/07-speed.md` | 提速协议 | 并行派发 / 门禁合流 / 预热 / 模型分层 / 状态脚本 |
+| `references/08-cleanup.md` | 清理技能 | 收尾时清理历史遗留分支（本地/远程，仅自己创建）与临时文件/脚本，保留可复用脚本并留档 |
 
 `references/00-workflow-readme.md` 是四个角色的总说明与使用建议。
 
@@ -256,3 +257,11 @@ $LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --p
 2. **能合流的门禁要合流**：需求清楚时 G0+G1 一次确认；小 diff 把 G2.5 并入 G3；单模块可豁免 G3.5；纯文案/样式/文档可豁免 G4。合流必须写进 `STATUS.md`。
 3. **接手先跑状态脚本**：`workflow-status.sh` 告诉你当前门禁、下一步和必跑检查。
 4. **模型分层**：机械/记账用快模型，实现用主模型，评审/总审用强模型；判断类任务不降级。
+
+## 9. 清理技能（收尾）
+
+完整协议见 `references/08-cleanup.md`。任务收尾、迁移/tag 落定或用户要求「清理/打扫」时使用：
+
+1. **历史遗留分支**：按仓库盘点本地/远程分支与 worktree；只清理自己创建的备份/临时/旧 feature 分支；删前确认新 tip 已推送、tag/CI 已落定、无未合入独有提交；**只删自己创建的分支，他人共享分支不删不改**；远端删除不用 force push。
+2. **临时文件与脚本**：清理项目约定临时目录（如 WSL `/mnt/d/Temp`）等本任务产生的构建目录、下载包、日志/CSV、一次性探针/脚本；**通用可复用脚本保留并归档到项目正式 scripts/tools 目录并补用途说明**；有证据价值的日志按报告/归档保留；不确定的先列清单问用户。
+3. **输出**：返回「已删（本地/远程分支与 commit、临时路径）/ 已归档 / 保留 / 待确认」清单，并复查 `git status`、远端分支和 `check-docs`/`validate.sh`。

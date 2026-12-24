@@ -180,6 +180,7 @@
 | `references/05-context-protocol.md` | 上下文协议：大脑、增量、阅读预算、会话复用 |
 | `references/06-authorization.md` | 授权协议：范围信封、A1w/A1c/A2/A3、台账、G3 接受 |
 | `references/07-speed.md` | 提速协议：并行派发、门禁合流、预热、模型分层、状态脚本 |
+| `references/08-cleanup.md` | 清理技能：收尾清理历史遗留分支（本地/远程仅自己创建）与临时文件/脚本，保留通用脚本并留档 |
 
 工作日志：角色填好报告头部 `report-meta` 后运行 `scripts/finish-report.sh --report <报告> --project-root <项目根>`，自动追加项目根 `WORKLOG.md` 与（A1c/A2 时）`AUTHORIZATIONS.md`；A1w、G2.5、G3.5、G3 接受只记 WORKLOG。模板见 `templates/project/WORKLOG.md`。
 

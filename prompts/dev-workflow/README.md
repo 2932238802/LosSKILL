@@ -21,6 +21,7 @@
 | 5 | [`05-context-protocol.md`](05-context-protocol.md) | **上下文协议** | 四角色共用的记忆与阅读规则 | 四层记忆、热/温/冷切片、`context-pack.sh`、阅读预算、增量块、会话复用 |
 | 6 | [`06-authorization.md`](06-authorization.md) | **授权协议** | 范围信封、A0/A1w/A1c/A2/A3 分级、台账 | 一次批准、分级记账、越界升级、G3 接受记录 |
 | 7 | [`07-speed.md`](07-speed.md) | **提速协议** | 并行派发、门禁合流、预热、模型分层与状态脚本 | 并行组规则、`workflow-status.sh`、反模式 |
+| 8 | [`08-cleanup.md`](08-cleanup.md) | **清理技能** | 收尾时清理历史遗留分支与临时文件/脚本 | 分支盘点与删除判定、`D:\Temp` 清理、通用脚本归档、清理报告 |
 
 ### 角色边界（这是整套设计的关键）
 
