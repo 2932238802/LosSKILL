@@ -167,7 +167,7 @@
 
 | Skill | 何时用（触发信号） | 产出 | 不用于 | 路径 |
 | --- | --- | --- | --- | --- |
-| [`dev-workflow`](skills/dev-workflow/SKILL.md) | 「按开发工作流来」「走流程开发」「用四个 Agent」「先出需求卡再开发」；需求进入实现前需要 G0/G1 确认；需要把开发、评审、总审分开；想并行派任务、压缩门禁往返；收尾清理自己创建的历史分支/临时文件 | `CR-xxx` 需求卡、R/AC/T、G0-G4 门禁、上下文/授权/提速协议、`workflow-status.sh`、可直接复制的交接 Prompt | 纯问答、一次性脚本、没有文档根目录的临时改动 | `skills/dev-workflow/` |
+| [`dev-workflow`](skills/dev-workflow/SKILL.md) | 「按开发工作流来」「走流程开发」「用四个 Agent」「先出需求卡再开发」；需求进入实现前需要 G0/G1 确认；需要把开发、评审、总审分开；想并行派任务、压缩门禁往返；收尾清理自己创建的历史分支/临时文件；接手新任务收资料/完善需求描述 | `CR-xxx` 需求卡、R/AC/T、G0-G4 门禁、上下文/授权/提速协议、`workflow-status.sh`、可直接复制的交接 Prompt | 纯问答、一次性脚本、没有文档根目录的临时改动 | `skills/dev-workflow/` |
 
 自带 `references/` 下的角色提示词与跨角色协议：
 
@@ -181,6 +181,7 @@
 | `references/06-authorization.md` | 授权协议：范围信封、A1w/A1c/A2/A3、台账、G3 接受 |
 | `references/07-speed.md` | 提速协议：并行派发、门禁合流、预热、模型分层、状态脚本 |
 | `references/08-cleanup.md` | 清理技能：收尾清理历史遗留分支（本地/远程仅自己创建）与临时文件/脚本，保留通用脚本并留档 |
+| `references/09-requirement-brief.md` | 需求描述技能：接手新任务，建立资料目录、资料完备度检查、基于材料有约束地补充用户提示词，通过后才交 Doc 生成开发文档 |
 
 工作日志：角色填好报告头部 `report-meta` 后运行 `scripts/finish-report.sh --report <报告> --project-root <项目根>`，自动追加项目根 `WORKLOG.md` 与（A1c/A2 时）`AUTHORIZATIONS.md`；A1w、G2.5、G3.5、G3 接受只记 WORKLOG。模板见 `templates/project/WORKLOG.md`。
 
