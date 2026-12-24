@@ -11,6 +11,7 @@
 #   --branch NAME          对所有 --repo 指定期望当前分支（--repo=BRANCH 优先）
 #   --keep-branch NAME     额外允许保留的本地分支；可重复
 #   --temp PATH            本任务临时路径（必须已清理/不存在）；可重复
+#   --achievement FILE     本任务留痕卡（achievements/.../README.md，必须存在且非空）；文档根存在 achievements/README.md 时必填
 #   --forbid-remote NAME   不允许存在的远端分支；可重复
 #   --require-clean        要求每个仓库 git status --porcelain 为空
 #   --allow-stale          放宽“过期状态字样”检查（产生 WARN 而非 ERROR）
@@ -25,6 +26,7 @@
 #     “工作树未提交/待提交/待打 tag/处理中”等当前任务状态字样。
 #   - 只保留当前交付分支与 main/master/develop；自己创建的旧分支/临时分支须清理。
 #   - 本任务临时目录（D:/Temp/<task> 等）必须清空或在报告中列出保留证据。
+#   - 完成了用户可见/交付任务必须提供 achievements 留痕卡（--achievement），且不得删除媒体证据。
 
 set -u
 
@@ -57,6 +59,7 @@ repos=()
 expected_branch=""
 keep_branches=()
 temp_paths=()
+achievement_paths=()
 forbid_remotes=()
 require_clean=0
 allow_stale=0
@@ -70,6 +73,7 @@ while [ "$#" -gt 0 ]; do
     --branch) [ "$#" -ge 2 ] || { echo "Error: --branch 需要值" >&2; exit 2; }; expected_branch="$2"; shift 2 ;;
     --keep-branch) [ "$#" -ge 2 ] || { echo "Error: --keep-branch 需要值" >&2; exit 2; }; keep_branches+=("$2"); shift 2 ;;
     --temp) [ "$#" -ge 2 ] || { echo "Error: --temp 需要值" >&2; exit 2; }; temp_paths+=("$2"); shift 2 ;;
+    --achievement) [ "$#" -ge 2 ] || { echo "Error: --achievement 需要值" >&2; exit 2; }; achievement_paths+=("$2"); shift 2 ;;
     --forbid-remote) [ "$#" -ge 2 ] || { echo "Error: --forbid-remote 需要值" >&2; exit 2; }; forbid_remotes+=("$2"); shift 2 ;;
     --require-clean) require_clean=1; shift ;;
     --allow-stale) allow_stale=1; shift ;;
@@ -215,6 +219,28 @@ for tp in "${temp_paths[@]}"; do
     ok "临时路径已清理：$tp"
   fi
 done
+
+# 5. 工作留痕（个人成果档案）
+echo "== 工作留痕"
+if [ -f "$doc_root/achievements/README.md" ] && [ "${#achievement_paths[@]}" -eq 0 ]; then
+  err "文档根存在 achievements/，完成任务必须提供 --achievement <留痕卡路径>"
+fi
+for ap in "${achievement_paths[@]}"; do
+  if [ ! -f "$ap" ]; then
+    err "留痕卡不存在：$ap"
+  elif [ ! -s "$ap" ]; then
+    err "留痕卡为空：$ap"
+  else
+    ok "留痕卡存在且非空：$ap"
+  fi
+done
+if [ "${#achievement_paths[@]}" -gt 0 ] && [ -f "$doc_root/achievements/README.md" ]; then
+  if grep -q "achievements/" "$doc_root/achievements/README.md" 2>/dev/null || [ -s "$doc_root/achievements/README.md" ]; then
+    ok "留痕总索引存在：$doc_root/achievements/README.md"
+  else
+    err "留痕总索引为空：$doc_root/achievements/README.md"
+  fi
+fi
 
 echo "post-task-check: $([ "$errors" -eq 0 ] && echo PASS || echo FAIL)（$errors ERROR, $warnings WARN）"
 [ "$errors" -eq 0 ]

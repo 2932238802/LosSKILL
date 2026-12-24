@@ -1,7 +1,7 @@
 ---
 name: dev-workflow
 description: |
-  四角色开发工作流：G0 需求受理 → G1 需求/AC/任务确认 → G2 开发 → G3 评审 → G4 总审。主会话担任 Doc Agent/协调者，只写文档与状态、不写业务代码；开发、评审、总审分别交给独立 Dev / Review / Meta Agent（优先用子代理，避免占用主会话上下文）。用户说“按开发工作流来”“走流程开发”“用四个 Agent”“先出需求卡再开发”，或想并行派任务、压缩门禁往返、让 Agent 跑得更快时使用；任务收尾需要清理自己创建的历史遗留分支与临时文件/脚本时也可使用；接手新任务需要收齐材料、做需求描述与缺口检查、补充不完整提示词时也可使用。不用于纯问答、一次性脚本、没有文档根目录的临时改动。
+  四角色开发工作流：G0 需求受理 → G1 需求/AC/任务确认 → G2 开发 → G3 评审 → G4 总审。主会话担任 Doc Agent/协调者，只写文档与状态、不写业务代码；开发、评审、总审分别交给独立 Dev / Review / Meta Agent（优先用子代理，避免占用主会话上下文）。用户说“按开发工作流来”“走流程开发”“用四个 Agent”“先出需求卡再开发”，或想并行派任务、压缩门禁往返、让 Agent 跑得更快时使用；任务收尾需要清理自己创建的历史遗留分支与临时文件/脚本、或沉淀工作留痕/成果档案（转正、晋升、述职素材）时也可使用；接手新任务需要收齐材料、做需求描述与缺口检查、补充不完整提示词时也可使用。不用于纯问答、一次性脚本、没有文档根目录的临时改动。
 ---
 
 # 四角色开发工作流
@@ -19,8 +19,9 @@ description: |
 | `references/05-context-protocol.md` | 上下文协议 | 所有角色开工第 0 步；大脑 / 增量 / 阅读预算 / 会话复用 |
 | `references/06-authorization.md` | 授权协议 | 范围信封 / A1w / A1c / A2 / A3 / 台账 / G3 接受 |
 | `references/07-speed.md` | 提速协议 | 并行派发 / 门禁合流 / 预热 / 模型分层 / 状态脚本 |
-| `references/08-cleanup.md` | 清理技能 | 收尾时清理历史遗留分支（本地/远程，仅自己创建）与临时文件/脚本，保留可复用脚本并留档 |
+| `references/08-cleanup.md` | 清理技能 | 提交/推送前必做：清理自己创建的历史分支（本地/远程）与临时文件/脚本，保留可复用脚本与证据媒体并留档 |
 | `references/09-requirement-brief.md` | 需求描述技能 | 接手新任务：建任务资料目录、资料完备度检查、有约束补充不完整提示词；通过后才交 Doc 生成开发文档 |
+| `references/10-work-record.md` | 工作留痕技能 | 每个完成的任务：建/更新 `achievements/` 留痕卡与总索引，保存材料、产出、证据、视频/截图与晋升 STAR 要点 |
 
 `references/00-workflow-readme.md` 是四个角色的总说明与使用建议。
 
@@ -131,8 +132,7 @@ G0 需求受理（Doc + 用户）
      --temp <本任务临时目录> [--forbid-remote <旧远端分支>]
    ```
    退出码非 0（有 ERROR）**不得 commit / push / 打 tag / 向用户宣布完成**；`--require-clean` 可用于提交后复核。脚本检查：必需文档存在、当前任务文档无「工作树未提交/待提交/待打 tag/处理中」残留、`check-docs --gate`、当前分支与期望一致、本地无多余任务分支、临时路径已清理、禁止的旧远端分支不存在。
-3. **同步内容清单**（每次 commit/push/tag 后当轮回填）：
-   - `STATUS.md`（任务状态、门禁结论、commit/tag/流水线号、分支清理结果）
+3. **同步内容清单**（每次 commit/push/tag 后当轮回填）：   - `STATUS.md`（任务状态、门禁结论、commit/tag/流水线号、分支清理结果）
    - `04-tasks.md`（任务行、报告链接、状态）
    - `WORKLOG.md`（Dev/Review/提交/推送/CI 行）
    - `00-requirements-intake.md`（CR 状态）
@@ -140,6 +140,7 @@ G0 需求受理（Doc + 用户）
    - `05-decisions.md`（新增决策 `D-xxx`）
    - `PROJECT_BRAIN.md`（不变量/最近变更/ABI/分支/环境）
    - 当日 `archive/<YYYYMMDD>/README.md`（开发文档索引状态）
+   - `achievements/<任务>/README.md`（工作留痕卡）与 `achievements/README.md`（总索引）
    - 报告里的 commit 字段（`finish-report.sh --backfill` 或报告章节）
 4. **分支/临时文件清理硬门禁**（按 `references/08-cleanup.md`）：
    - 任务开始时记录分支/worktree/`D:\Temp` 基线；
@@ -147,7 +148,11 @@ G0 需求受理（Doc + 用户）
    - force push 被 hook 拦下不得把旧远端分支留到下次：当场给用户精确命令，或经用户确认后删旧远端分支再推新提交；
    - 每份 Dev/Review/Meta 报告必须含「清理结果」小节；
    - 旧 tag 删除/移动属 A3，由用户决定。
-5. **Review/G4 阻断**：文档未同步、旧分支/临时文件未清理、`post-task-check.sh` 未通过，列为 P1 阻断，不得给「通过」或「有条件通过」。
+5. **工作留痕硬门禁**（按 `references/10-work-record.md`）：
+   - 每个完成任务都必须新建/更新 `achievements/<任务>/README.md` 留痕卡与 `achievements/README.md` 总索引，保存材料、产出、证据、视频/截图（`media/`）与晋升 STAR 要点；
+   - `post-task-check.sh` 须带 `--achievement <卡片>` 并通过；缺少留痕卡/无媒体说明不得宣布最终完成；
+   - 清理时不得删除 `achievements/` 与媒体证据；未知信息标 `[待本人补充]`，不编造、不冒领团队贡献。
+6. **Review/G4 阻断**：文档未同步、旧分支/临时文件未清理、工作留痕卡缺失、`post-task-check.sh` 未通过，列为阻断项（P1 或项目约定），不得给「通过」或「有条件通过」。
 
 ### 2.2 G4 触发规则（按复杂度，避免过度总审）
 
@@ -311,3 +316,12 @@ $LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --p
 2. **资料完备度检查**：按问题/目标/范围/材料/基线/约束/待决策项逐项标记；缺资料先一次列全问用户，**未通过不得让 Doc Agent 生成开发文档**。
 3. **有约束补充提示词**：只基于用户原话与材料补全，逐项标来源；`[待确认]` 独立列出，不改用户原意、不扩范围、不自行拍板；矛盾项交用户裁决。
 4. **移交**：完备度通过且用户确认后，把材料目录、需求描述路径和已确认项交 Doc Agent 进入 G0/G1。
+
+## 11. 工作留痕技能（每个任务必做）
+
+完整协议见 `references/10-work-record.md`。**自 2026-12-24 起为硬规则**：每个完成任务都要沉淀到 `<文档根目录>/achievements/`，用于转正、晋升、述职、绩效与复用。
+
+1. **留痕卡**：`achievements/<YYYYMMDD>-<CR/任务号>-<主题>/README.md`，必含背景与问题、目标与量化结果、我的职责与个人贡献（不冒领）、方案与交付物、验证证据、材料与媒体、用户反馈、晋升 STAR 要点、可复用资产、复盘。
+2. **材料与媒体**：输入材料链接到 `materials/`；产出链接到 `deliverables/`、`archive/`、`reports/`、commit/tag/CI；视频/录屏/截图/附件原文件放任务 `media/`、`attachments/`，外部链接记录标题+节点 ID+访问日期。清理时不得删除留痕素材。
+3. **总索引**：更新 `achievements/README.md`；未知信息标 `[待本人补充]`，不编造、不写凭据/敏感信息。
+4. **门禁**：`post-task-check.sh ... --achievement <卡片>` 通过才可提交/推送；Review/G4 核对留痕完整；报告列出可供留痕的素材与证据路径。

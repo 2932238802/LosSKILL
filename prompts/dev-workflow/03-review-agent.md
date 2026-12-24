@@ -78,6 +78,7 @@
 - **授权（唯一口径）**：`A1w` 写入（改代码/测试/文档/大脑增量，不 commit）由 G1 信封预授权，执行者记 WORKLOG；`A1c` 当前分支 commit（单分支开发默认 `main`）由 Review 在 G3 后批准并写 `AUTH-*`；`A2`（push/PR/合并/依赖/构建/CI）由 Steward；`A3` 只由用户。G2.5 / G3.5 属 A1w，不需要 Review 补批；G3 接受记 WORKLOG，不占 AUTH。台账与日志默认在文档根，存量项目允许项目根（legacy），见 `06-authorization.md` §3.1。
 - **文档同步硬门禁（2026-12-24 固化）**：每次 commit/push/tag 前，协调者必须运行 `$LOSSKILL_HOME/scripts/post-task-check.sh <文档根目录> --project-root <项目根> --gate g3 --repo <仓库> --branch <分支>`，退出码非 0 不得提交、推送或向用户宣布完成。每次执行角色返回当轮立即同步 `04-tasks.md`、`STATUS.md`、`WORKLOG.md` 与报告链接；提交/推送/tag 后当轮回填 commit、tag、流水线号到 `STATUS.md`、`WORKLOG.md`、`00-requirements-intake.md`、`CHANGELOG.md`、`PROJECT_BRAIN.md`（及当日 `archive/<YYYYMMDD>/README.md`）；当前任务文档不得残留「工作树未提交 / 待提交 / 待打 tag / 处理中」等状态字样。
 - **收尾清理硬门禁（2026-12-24 固化）**：任务开始时记录分支/worktree/临时目录基线；每次提交/推送前必须按 `08-cleanup.md` 清理自己创建的旧分支（本地+远程）、临时 worktree 与 `D:\Temp` 任务产物，仅保留当前交付分支 + `main`/`master`/`develop`/受保护分支（他人分支不删不改）；force push 被 hook 拦下时不得把旧远端分支留到下次，须当场给用户命令或经确认删除旧分支后重推；每份 Dev/Review/Meta 报告必须含「清理结果」。Review 与 G4 必须核对文档同步与收尾清理：缺失列为阻断项（P1），不得给通过/有条件通过。
+- **工作留痕硬门禁（2026-12-24 固化）**：每个完成的任务必须在 `<文档根目录>/achievements/` 落一份留痕卡（背景/目标/个人贡献/方案/交付物/验证证据/材料与媒体/反馈/晋升 STAR 要点/复盘），并更新 `achievements/README.md` 总索引；视频/录屏/截图原文件存任务 `media/`，清理不得删除；`post-task-check.sh` 需带 `--achievement <卡片>` 通过；Dev/Review 报告列出可归档的素材/证据路径；缺留痕卡/无媒体说明的任务不得宣布最终完成。
 - **需求编号**：需求卡 `CR-xxx`；需求 `R-xxx`（变更时升版 `R-xxx v2`，保留历史）；假设 `A-xxx`；均不复用。
 - **状态面板**：`<文档根目录>/STATUS.md` 记录当前 CR、当前门禁、进行中任务、阻塞、下一步、最近报告链接。
 - **证据格式**：`文件:行号`、命令 + 关键输出、commit hash。没有证据的结论必须标 `[推断]`。
@@ -316,7 +317,8 @@ auth_key: -
 - `03-design.md`：一致/不一致（指出位置）
 - 提交前硬门禁：`post-task-check.sh` 是否可运行/通过（协调者执行；Review 只读核对文档同步、过期状态字样、分支/临时清理结果）
 - 分支/临时文件清理：是否只保留当前交付分支与 main/受保护分支；旧分支/worktree/`D:\Temp` 任务产物是否已清理；报告是否含「清理结果」
-- 文档同步或收尾清理缺失 → 列 P1 阻断，不得给「通过 / 有条件通过」
+- 工作留痕：`achievements/` 是否已建/更新本任务留痕卡与总索引；视频/截图/材料/证据是否保存、个人贡献与限制是否真实；缺失列为阻断项
+- 文档同步、收尾清理或工作留痕缺失 → 列阻断项，不得给「通过 / 有条件通过」
 
 ### 用户注释保护检查
 - 扫描到 `LosAngelous:` / `LOS:` 注释：n 处
