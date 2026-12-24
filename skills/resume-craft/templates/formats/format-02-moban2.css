@@ -145,6 +145,9 @@ body {
   white-space: nowrap;
 }
 .org { font-weight: 700; color: var(--ink); }
+.line-text { font-weight: 400; }
+strong { font-weight: 600; }
+.role strong, .stack strong { color: var(--ink); }
 .org-main { font-weight: 700; color: var(--ink); }
 .stack { font-weight: 400; color: var(--muted); margin-left: 6pt; }
 .role { font-weight: 400; color: var(--muted); }

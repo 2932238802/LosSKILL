@@ -51,6 +51,7 @@ from __future__ import annotations
 import argparse
 import html
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -80,6 +81,12 @@ def esc(value) -> str:
     return html.escape("" if value is None else str(value), quote=False)
 
 
+def rich(value) -> str:
+    """转义 + 支持 **重点** 行内轻加粗。"""
+    s = esc(value)
+    return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+
+
 def render_header(meta: dict, photo_href: str | None = None) -> str:
     contacts = meta.get("contacts") or []
     spans = "".join(f"<span>{esc(c)}</span>" for c in contacts)
@@ -107,20 +114,20 @@ def render_item(item: dict) -> str:
     if item.get("time"):
         head_parts.append(f'<span class="time">{esc(item["time"])}</span>')
     if item.get("line"):
-        head_parts.append(f'<span class="org">{esc(item["line"])}</span>')
+        head_parts.append(f'<span class="org line-text">{rich(item["line"])}</span>')
     elif any(item.get(k) for k in ("org", "role", "stack")):
         if item.get("org"):
-            head_parts.append(f'<span class="org"><span class="org-main">{esc(item["org"])}</span>'
-                              + (f'<span class="stack">{esc(item["stack"])}</span>' if item.get("stack") else "")
+            head_parts.append(f'<span class="org"><span class="org-main">{rich(item["org"])}</span>'
+                              + (f'<span class="stack">{rich(item["stack"])}</span>' if item.get("stack") else "")
                               + "</span>")
         if item.get("role"):
-            head_parts.append(f'<span class="role">{esc(item["role"])}</span>')
+            head_parts.append(f'<span class="role">{rich(item["role"])}</span>')
 
     if head_parts:
         parts.append(f'  <div class="head">{"".join(head_parts)}</div>')
 
     if item.get("subhead"):
-        parts.append(f'  <div class="subhead">{esc(item["subhead"])}</div>')
+        parts.append(f'  <div class="subhead">{rich(item["subhead"])}</div>')
 
     bullets = item.get("bullets") or []
     if bullets:
@@ -128,7 +135,7 @@ def render_item(item: dict) -> str:
         for b in bullets:
             # 圆点是行内 span 而不是 ::before —— CSS 伪元素会被排到句子末尾，
             # 招聘系统按位置重建文本时就成了「…逻辑·」，读起来是坏的。
-            parts.append(f'    <li><span class="dot">·</span>{esc(b)}</li>')
+            parts.append(f'    <li><span class="dot">·</span>{rich(b)}</li>')
         parts.append("  </ul>")
 
     parts.append("</div>")

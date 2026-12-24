@@ -3,7 +3,7 @@
 """简历版式体检：量化「每一行是否填到行末」「整页是否填满」。
 
 用法:
-    python check_layout.py <resume.pdf> [--min-fill 0.75] [--min-page-fill 0.95] [--out report.txt]
+    python check_layout.py <resume.pdf> [--min-fill 0.95] [--min-page-fill 0.95] [--out report.txt]
 
 判定口径
 --------
@@ -111,15 +111,17 @@ def group_points(lines: list[Line], wrap_fill: float = 0.95) -> list[Point]:
     """切分 point。
 
     以 bullet 开头的行开启新 point；否则，只有当上一行的行宽已经顶到右边界
-    （fill >= wrap_fill，说明这句是被强制折行的）时，才并入上一个 point。
-    这样既能抓到「一条 bullet 折成两三行」，又不会把后面的机构行 / 模块标题
-    误吞进上一条正文。
+    （fill >= wrap_fill）**且两行间距仍是正文行距**时，才并入上一个 point。
+    只看 fill 会把「刚好写满的正文 + 下一行机构/模块标题」误判成折行；
+    机构行与模块标题的行距明显大于正文行距，用行距可以区分。
     """
     points: list[Point] = []
     for ln in lines:
         starts = ln.text.startswith(BULLET_CHARS)
-        wrapped = bool(points) and points[-1].lines[-1].fill >= wrap_fill
-        if starts or not points or not wrapped:
+        prev = points[-1].lines[-1] if points else None
+        wrapped = prev is not None and prev.fill >= wrap_fill
+        same_leading = prev is not None and (prev.y1 - ln.y1) <= max(19.0, ln.size * 1.9)
+        if starts or not points or not (wrapped and same_leading):
             points.append(Point([ln]))
         else:
             points[-1].lines.append(ln)
@@ -253,7 +255,7 @@ def render_text(rep: dict) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("pdf")
-    ap.add_argument("--min-fill", type=float, default=0.75)
+    ap.add_argument("--min-fill", type=float, default=0.95)
     ap.add_argument("--min-page-fill", type=float, default=0.95)
     ap.add_argument("--pad-t", type=float, default=None, help="设计上边距 pt；缺省取实测值")
     ap.add_argument("--pad-b", type=float, default=None, help="设计下边距 pt；缺省等于上边距")

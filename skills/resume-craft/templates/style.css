@@ -84,6 +84,8 @@ body {
   margin-bottom: var(--gap-head);
 }
 .org { font-weight: 700; }
+.line-text { font-weight: 400; }
+strong { font-weight: 600; }
 .org-main { font-weight: 700; }
 .role { font-weight: 400; white-space: nowrap; }
 .stack { font-size: var(--fs-meta); color: var(--sub); font-weight: 400; margin-left: 4pt; }
