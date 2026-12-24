@@ -77,6 +77,8 @@
 - **ID 一旦分配不复用**。任务状态只用：`TODO` / `DOING` / `DONE` / `BLOCKED` / `DROPPED`。
 - **门禁**：`G0` 需求受理 → `G1` 需求/AC/任务确认 → `G2` 开发完成（DoD）→ `G2.5` 上下文增量合并（Steward）→ `G3` 评审通过 → `G3.5` 跨模块检查（Steward，可选）→ `G4` 总审通过。未通过前一门，不进入下一阶段；任何跳门都必须先获得用户明确同意，并在报告中说明。G2.5 / G3.5 必须各留一行 WORKLOG（G3.5 可写 `G3.5 豁免：<理由>`），否则 G4 记流程缺陷。
 - **授权（唯一口径）**：`A1w` 写入（改代码/测试/文档/大脑增量，不 commit）由 G1 信封预授权，执行者记 WORKLOG；`A1c` 当前分支 commit（单分支开发默认 `main`）由 Review 在 G3 后批准并写 `AUTH-*`；`A2`（push/PR/合并/依赖/构建/CI）由 Steward；`A3` 只由用户。G2.5 / G3.5 属 A1w，不需要 Review 补批；G3 接受记 WORKLOG，不占 AUTH。台账与日志默认在文档根，存量项目允许项目根（legacy），见 `06-authorization.md` §3.1。
+- **文档同步硬门禁（2026-12-24 固化）**：每次 commit/push/tag 前，协调者必须运行 `$LOSSKILL_HOME/scripts/post-task-check.sh <文档根目录> --project-root <项目根> --gate g3 --repo <仓库> --branch <分支>`，退出码非 0 不得提交、推送或向用户宣布完成。每次执行角色返回当轮立即同步 `04-tasks.md`、`STATUS.md`、`WORKLOG.md` 与报告链接；提交/推送/tag 后当轮回填 commit、tag、流水线号到 `STATUS.md`、`WORKLOG.md`、`00-requirements-intake.md`、`CHANGELOG.md`、`PROJECT_BRAIN.md`（及当日 `archive/<YYYYMMDD>/README.md`）；当前任务文档不得残留「工作树未提交 / 待提交 / 待打 tag / 处理中」等状态字样。
+- **收尾清理硬门禁（2026-12-24 固化）**：任务开始时记录分支/worktree/临时目录基线；每次提交/推送前必须按 `08-cleanup.md` 清理自己创建的旧分支（本地+远程）、临时 worktree 与 `D:\Temp` 任务产物，仅保留当前交付分支 + `main`/`master`/`develop`/受保护分支（他人分支不删不改）；force push 被 hook 拦下时不得把旧远端分支留到下次，须当场给用户命令或经确认删除旧分支后重推；每份 Dev/Review/Meta 报告必须含「清理结果」。Review 与 G4 必须核对文档同步与收尾清理：缺失列为阻断项（P1），不得给通过/有条件通过。
 - **需求编号**：需求卡 `CR-xxx`；需求 `R-xxx`（变更时升版 `R-xxx v2`，保留历史）；假设 `A-xxx`；均不复用。
 - **状态面板**：`<文档根目录>/STATUS.md` 记录当前 CR、当前门禁、进行中任务、阻塞、下一步、最近报告链接。
 - **证据格式**：`文件:行号`、命令 + 关键输出、commit hash。没有证据的结论必须标 `[推断]`。
@@ -493,6 +495,7 @@
 - **交接自检（每次角色返回后立即做）**：同步 `04-tasks.md` 任务总览表（状态、报告列）与「当前进行中」；任务卡与总览不一致、或 DOING 未写入当前进行中，`check-docs` 会报 ERROR。未通过不得派发下一任务。
 - **批次内自检**：并行任务逐个返回时 g2 可短暂为红；每个任务返回后立即同步该行；派发下一批前 g2 必须 0 ERROR。
 - **G3 冻结**：评审期间不并发修改被评审文件；设计/文档改动等评审结束或单独提交，并在报告注明。
+- **提交前同步**：每次 commit 前更新任务总览/STATUS/相关文档，并由独立 Dev Agent 增量生成项目类数据流图；该 Agent 只写文档 assets、不改主线代码；过期图示删除。
 
 ### 7.2 对话中的收尾报告（必须输出）
 

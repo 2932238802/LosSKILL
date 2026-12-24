@@ -21,7 +21,7 @@
 | 5 | [`05-context-protocol.md`](05-context-protocol.md) | **上下文协议** | 四角色共用的记忆与阅读规则 | 四层记忆、热/温/冷切片、`context-pack.sh`、阅读预算、增量块、会话复用 |
 | 6 | [`06-authorization.md`](06-authorization.md) | **授权协议** | 范围信封、A0/A1w/A1c/A2/A3 分级、台账 | 一次批准、分级记账、越界升级、G3 接受记录 |
 | 7 | [`07-speed.md`](07-speed.md) | **提速协议** | 并行派发、门禁合流、预热、模型分层与状态脚本 | 并行组规则、`workflow-status.sh`、反模式 |
-| 8 | [`08-cleanup.md`](08-cleanup.md) | **清理技能** | 收尾时清理历史遗留分支与临时文件/脚本 | 分支盘点与删除判定、`D:\Temp` 清理、通用脚本归档、清理报告 |
+| 8 | [`08-cleanup.md`](08-cleanup.md) | **清理技能** | **每次提交/推送前必做**：清理自己创建的旧分支与临时文件/脚本（只删自己创建的分支） | 任务开始基线、分支盘点与删除判定、`D:\Temp` 清理、通用脚本归档、清理报告 |
 | 9 | [`09-requirement-brief.md`](09-requirement-brief.md) | **需求描述技能** | 接手新任务：收资料、完备度检查、有约束补充提示词 | 任务资料目录、需求描述、缺口清单、交 Doc 前置门 |
 
 ### 角色边界（这是整套设计的关键）
@@ -116,6 +116,8 @@ CR 成功指标 → R/AC → Dev 逐条实现并验证 → Review 逐条判定 �
 
 > 提交时序固定：Dev 不 commit（A1w 记 WORKLOG）→ Review 在 G3 结论后批准 A1c → 主会话执行 commit 并用 `finish-report.sh --backfill` 回填 hash → push 属 A2，由 Steward 批准。用户明确要求 Dev 自行提交时，A1c 改由 Steward 记账。
 
+> **硬门禁（2026-12-24 固化）**：每次 commit / push / 打 tag 前必须运行 `post-task-check.sh`（文档同步 + 过期状态字样 + 分支/临时文件清理 + check-docs），零 ERROR 才可提交/推送/宣布完成；每次角色返回当轮同步索引文档；提交/推送/tag 后当轮回填 commit/tag/流水线号；分支清理按 `08-cleanup.md` 执行并在报告写「清理结果」。Review 与 G4 必须核对，缺失列 P1 阻断，不得给通过/有条件通过。
+
 ### 自动化脚本（减少手工拼接）
 
 | 场景 | 命令 |
@@ -124,6 +126,7 @@ CR 成功指标 → R/AC → Dev 逐条实现并验证 → Review 逐条判定 �
 | G1 前只读调研简报 | `$LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --preheat` |
 | 判断走 S 还是完整流程 | `$LOSSKILL_HOME/scripts/route-change.sh --project-root <项目根> [--staged]` |
 | 生成报告骨架 | `$LOSSKILL_HOME/scripts/new-report.sh <文档根目录> --role dev --task T-xxx [--light]` |
+| **提交/推送前硬门禁** | `$LOSSKILL_HOME/scripts/post-task-check.sh <文档根目录> --project-root <项目根> --gate g3 --repo <仓库>=<分支> --temp <本任务临时目录> [--forbid-remote <旧远端分支>]`（退出码非 0 不得提交/推送；`--require-clean` 用于提交后复核） |
 
 三者都不替代门禁：`route-change.sh` 只给建议，拿不准按完整流程；`dispatch.sh` 只读状态、缺项写「待确认」；`new-report.sh` 只新建报告，已存在时拒绝覆盖。
 

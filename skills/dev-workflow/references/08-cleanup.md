@@ -1,14 +1,22 @@
 # 清理技能（收尾：分支与临时文件）
 
-目标：任务收尾、迁移/重放完成、tag 落定或用户明确要求时，清理**自己产生**的历史遗留分支与临时文件，保留可复用资产，避免仓库和磁盘越积越乱。
+> **硬规则（2026-12-24 固化）**：清理不是「用户提醒才做」，而是每个任务的固定门禁。
+> - **任务开始**：记录分支/worktree/`D:\Temp` 临时目录基线（写进开发文档或任务材料）。
+> - **commit/push 前**：必须执行本技能并运行 `$LOSSKILL_HOME/scripts/post-task-check.sh <文档根目录> --project-root <项目根> --gate g3 --repo <仓库> --branch <分支> --temp <本任务临时目录>`；退出码非 0 不得提交/推送/宣布完成。
+> - **push/tag/CI 后**：回填 commit/tag/流水线号到索引文档；清理失败/被 hook 拦下的旧远端分支，不得留到下一次。
+> - **Review/G4**：必须核对清理结果；缺失列为 P1 阻断，不得给「通过/有条件通过」。
+> - **报告**：Dev/Review/Meta 报告与收尾回复都必须带「清理结果」小节（已删/已归档/保留证据/待用户确认）。
+
+目标：任务收尾、迁移/重放完成、tag 落定或每次提交/推送前，清理**自己产生**的历史遗留分支与临时文件，保留可复用资产，避免仓库和磁盘越积越乱。
 
 ## 1. 触发与边界
 
-**触发**：
+**触发（满足任一即必须执行，不需要用户提醒）**：
 
-- 用户说「清理/打扫分支」「删掉旧分支」「清理临时文件/脚本」「收尾」；
-- 任务完成、tag 落定、分支已合入或重放完成；
-- 一次开发/实验结束，准备交付或切换下一单。
+- **每次 commit / push / 打 tag 之前**（硬门禁，`post-task-check.sh` 校验）；
+- tag/CI 落定或分支已合入后；
+- 任务完成、准备交付或切换下一单；
+- 用户说「清理/打扫分支」「删掉旧分支」「清理临时文件/脚本」「收尾」。
 
 **不做 / 必须停手问用户**：
 
@@ -75,6 +83,8 @@ git push origin --delete <branch>
 
 - 远端删除前先 `git ls-remote --heads origin` 确认目标分支存在且不是 `main`/`release/*`/`rc`/他人的共享分支；
 - 不使用 `git push --force` / `--force-with-lease` 改写历史；若 hook 拦截，说明原因并交用户本人确认；
+- **force push 被拦的处理（硬规则）**：不得把“远端分支仍是旧提交”的状态留到下一次；当场向用户给出精确命令，或经用户确认后删除旧远端分支（`git push origin --delete <branch>`）再重新推送新提交；并在报告/文档记录最终引用；
+- **清理后复查**：本地只保留当前交付分支 + `main`/`master`/`develop`/受保护分支；自己创建的旧分支/临时分支不得残留；远端同样逐项核对并列出保留清单；
 - 清理 `worktree`：`$LOSSKILL_HOME/scripts/worktree.sh list --project-root <项目根>`，已合流的用 `worktree.sh cleanup --project-root <项目根> [--dry-run]` 或 `worktree.sh remove <T>`；删除 worktree 后再删对应 `wt/*` 分支；
 - 多仓库各自盘点（如 `flash-agv`、`flash-agv-parameters`、`iobox`），不要把 A 仓库的分支操作套到 B 仓库；
 - 删除后复查 `git branch -a`、`git ls-remote --heads origin`、`git status -sb`。

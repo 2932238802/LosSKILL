@@ -118,6 +118,37 @@ G0 需求受理（Doc + 用户）
 - **G4 复验基线**：以提交后的 HEAD 为准；若提交发生在总审期间，在报告中说明。
 - 未经用户确认的提交信息或推送目标，不得自行决定。
 
+### 2.1.1 提交/推送前硬门禁：文档同步 + 收尾清理（2026-12-24 固化）
+
+**执行顺序与后果（每一条都是硬规则，不靠用户提醒）：**
+
+1. **收到角色返回当轮立即同步文档**（不得留到下一轮）：`04-tasks.md`、`STATUS.md`、`WORKLOG.md`、对应报告链接；Dev/Review/Meta 报告必须已回填真实命令与结果。
+2. **commit/push/tag 前必须运行**：
+   ```bash
+   bash "$LOSSKILL_HOME/scripts/post-task-check.sh" <文档根目录> \
+     --project-root <项目根> --gate g3 \
+     --repo <仓库>[=<期望分支>] [--repo ...] \
+     --temp <本任务临时目录> [--forbid-remote <旧远端分支>]
+   ```
+   退出码非 0（有 ERROR）**不得 commit / push / 打 tag / 向用户宣布完成**；`--require-clean` 可用于提交后复核。脚本检查：必需文档存在、当前任务文档无「工作树未提交/待提交/待打 tag/处理中」残留、`check-docs --gate`、当前分支与期望一致、本地无多余任务分支、临时路径已清理、禁止的旧远端分支不存在。
+3. **同步内容清单**（每次 commit/push/tag 后当轮回填）：
+   - `STATUS.md`（任务状态、门禁结论、commit/tag/流水线号、分支清理结果）
+   - `04-tasks.md`（任务行、报告链接、状态）
+   - `WORKLOG.md`（Dev/Review/提交/推送/CI 行）
+   - `00-requirements-intake.md`（CR 状态）
+   - `CHANGELOG.md`（用户可见变化）
+   - `05-decisions.md`（新增决策 `D-xxx`）
+   - `PROJECT_BRAIN.md`（不变量/最近变更/ABI/分支/环境）
+   - 当日 `archive/<YYYYMMDD>/README.md`（开发文档索引状态）
+   - 报告里的 commit 字段（`finish-report.sh --backfill` 或报告章节）
+4. **分支/临时文件清理硬门禁**（按 `references/08-cleanup.md`）：
+   - 任务开始时记录分支/worktree/`D:\Temp` 基线；
+   - 提交/推送前清理自己创建的旧分支（本地+远程）、临时 worktree、任务临时目录；**只保留当前交付分支 + `main`/`master`/`develop`/受保护分支**，他人分支不删不改；
+   - force push 被 hook 拦下不得把旧远端分支留到下次：当场给用户精确命令，或经用户确认后删旧远端分支再推新提交；
+   - 每份 Dev/Review/Meta 报告必须含「清理结果」小节；
+   - 旧 tag 删除/移动属 A3，由用户决定。
+5. **Review/G4 阻断**：文档未同步、旧分支/临时文件未清理、`post-task-check.sh` 未通过，列为 P1 阻断，不得给「通过」或「有条件通过」。
+
 ### 2.2 G4 触发规则（按复杂度，避免过度总审）
 
 G4 是成本最高的门禁，按改动风险选择，不默认全量启动：
@@ -203,10 +234,14 @@ $LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --p
 - 维护文档：需求卡、R/AC/T、设计、影响分析、追溯矩阵、决策、STATUS；维护 `04-tasks.md` 的任务总览表与「当前进行中」标记。
 - 每次角色返回后，先同步 `04-tasks.md` 任务总览表与「当前进行中」，再更新 STATUS/派发下一任务；`check-docs` 会校验总览与任务卡一致，未通过不得派发。
 - 批次内 g2 可短暂为红；派发下一批前必须 0 ERROR。G3 评审期间冻结被评审文件。
+- 提交前同步：更新任务总览/STATUS/相关文档；类数据流图由独立 Dev Agent 增量生成（只写文档 assets，不改主线代码）；过期图示删除。
+- 提交前硬门禁（2026-12-24）：运行 `post-task-check.sh`（§2.1.1）并确认文档同步、过期状态字样、分支/临时清理全部通过；commit/push/tag 后当轮回填哈希/流水线号。
 - 维护 `DOCS_CONTRACT.md` 的路径登记：新增路径必须先说明用途、重叠与维护者，获用户批准后再创建。
 - G1 前运行 `$LOSSKILL_HOME/scripts/check-docs.sh <文档根目录> --gate g1`，把退出码与关键行写进 G1 摘要；非 0 不得派发。
-- G3 通过且 Review 已记 A1c 后，按 §2.1 执行本次 commit；提交信息先经用户确认。主会话只做提交，不改业务代码。
+- G3 通过且 Review 已记 A1c 后，按 §2.1 执行本次 commit；提交信息先经用户确认。主会话只做提交，不改业务代码；提交/推送/打 tag 前后按 §2.1.1 的硬门禁执行，并当轮回填 commit/tag/流水线号到全部索引文档。
 - 每次接手先跑 `$LOSSKILL_HOME/scripts/workflow-status.sh <文档根目录> --project-root <项目根>`，按输出的门禁与下一步行动，不凭记忆推断阶段。
+- 每次派发/收到角色报告后，当轮先同步索引文档再进入下一动作；不得等用户提醒才补 STATUS/04-tasks/CHANGELOG/05-decisions/00-intake/PROJECT_BRAIN/archive README。
+- 主会话必须在 commit/push/tag 前运行 `post-task-check.sh`（§2.1.1）；失败项先修复再提交，不得带病推送。
 - 派单前用 `dispatch.sh` 生成简报；改动分级用 `route-change.sh`；报告骨架用 `new-report.sh`。三者只读状态或只新建报告，不替代门禁与用户确认。
 - 核对执行角色的报告是否包含：变更清单、逐条 AC 证据、命令输出、回归、发布/回滚、偏差、交接块。
 - 更新 `STATUS.md` 的当前 CR、门禁、通道/并行组、任务状态、阻塞、下一步、报告链接、记录根、G3 接受。
@@ -259,13 +294,14 @@ $LOSSKILL_HOME/scripts/dispatch.sh <文档根目录> --role dev --task T-xxx --p
 3. **接手先跑状态脚本**：`workflow-status.sh` 告诉你当前门禁、下一步和必跑检查。
 4. **模型分层**：机械/记账用快模型，实现用主模型，评审/总审用强模型；判断类任务不降级。
 
-## 9. 清理技能（收尾）
+## 9. 清理技能（收尾，提交前必做）
 
-完整协议见 `references/08-cleanup.md`。任务收尾、迁移/tag 落定或用户要求「清理/打扫」时使用：
+完整协议见 `references/08-cleanup.md`。**自 2026-12-24 起为硬规则：每次 commit/push/tag 前、tag/CI 落定后必须执行，不需要用户提醒**：
 
-1. **历史遗留分支**：按仓库盘点本地/远程分支与 worktree；只清理自己创建的备份/临时/旧 feature 分支；删前确认新 tip 已推送、tag/CI 已落定、无未合入独有提交；**只删自己创建的分支，他人共享分支不删不改**；远端删除不用 force push。
+1. **历史遗留分支**：按仓库盘点本地/远程分支与 worktree；只清理自己创建的备份/临时/旧 feature 分支；删前确认新 tip 已推送、tag/CI 已落定、无未合入独有提交；**只删自己创建的分支，他人共享分支不删不改**；远端删除不用 force push；force push 被 hook 拦截时当场给用户命令或经确认删旧分支重推，不得遗留旧远端分支。
 2. **临时文件与脚本**：清理项目约定临时目录（如 WSL `/mnt/d/Temp`）等本任务产生的构建目录、下载包、日志/CSV、一次性探针/脚本；**通用可复用脚本保留并归档到项目正式 scripts/tools 目录并补用途说明**；有证据价值的日志按报告/归档保留；不确定的先列清单问用户。
-3. **输出**：返回「已删（本地/远程分支与 commit、临时路径）/ 已归档 / 保留 / 待确认」清单，并复查 `git status`、远端分支和 `check-docs`/`validate.sh`。
+3. **强制校验**：提交/推送前运行 `post-task-check.sh`（`--repo`、`--branch`、`--temp`、`--forbid-remote`），零 ERROR 才可提交/推送；报告必须含「清理结果」。
+4. **输出**：返回「已删（本地/远程分支与 commit、临时路径）/ 已归档 / 保留 / 待确认」清单，并复查 `git status`、远端分支和 `check-docs`/`validate.sh`。
 
 ## 10. 需求描述技能（接手新任务）
 
