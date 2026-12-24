@@ -167,7 +167,7 @@
 
 | Skill | 何时用（触发信号） | 产出 | 不用于 | 路径 |
 | --- | --- | --- | --- | --- |
-| [`dev-workflow`](skills/dev-workflow/SKILL.md) | 「按开发工作流来」「走流程开发」「用四个 Agent」「先出需求卡再开发」；需求进入实现前需要 G0/G1 确认；需要把开发、评审、总审分开；想并行派任务、压缩门禁往返 | `CR-xxx` 需求卡、R/AC/T、G0-G4 门禁、上下文/授权/提速协议、`workflow-status.sh`、可直接复制的交接 Prompt | 纯问答、一次性脚本、没有文档根目录的临时改动 | `skills/dev-workflow/` |
+| [`dev-workflow`](skills/dev-workflow/SKILL.md) | 「按开发工作流来」「走流程开发」「用四个 Agent」「先出需求卡再开发」；需求进入实现前需要 G0/G1 确认；需要把开发、评审、总审分开；想并行派任务、压缩门禁往返；收尾清理自己创建的历史分支/临时文件 | `CR-xxx` 需求卡、R/AC/T、G0-G4 门禁、上下文/授权/提速协议、`workflow-status.sh`、可直接复制的交接 Prompt | 纯问答、一次性脚本、没有文档根目录的临时改动 | `skills/dev-workflow/` |
 
 自带 `references/` 下的角色提示词与跨角色协议：
 
