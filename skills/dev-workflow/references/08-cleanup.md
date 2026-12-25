@@ -56,7 +56,7 @@ git branch -a --contains <commit>     # 哪些分支/tag 指向同一提交
 |---|---|---|
 | 可直接列为候选 | 同一功能的备份分支（`backup/*`、`*_bak`）、临时探针/worktree 分支（`tmp/*`、`graft/*`、`wt/*`）、同一需求的旧 feature 分支 | 确认新 tip 已推送、tag/最终分支已落定、CI 有结果（或用户明确放弃）后删除 |
 | 需确认后删 | 自己创建但不确定是否还有用的分支、远端自己创建的分支 | 先列 `分支 → commit → 最后提交时间 → 与目标 branch/tag 关系` 给用户确认 |
-| 保留 | 当前分支、目标集成分支、正在评审/评审未结束分支、他人分支、主分支、`main`/`release/*`/`rc` | 保留，不删不改 |
+| 保留 | 当前分支、目标集成分支、正在评审/评审未结束分支、**已推送且跑过 CI 的交付分支（远端必须保留）**、他人分支、主分支、`main`/`release/*`/`rc` | 保留，不删不改 |
 | 不属于分支 | tag、GitLab pipeline 记录、归档目录 | 不按分支清理；tag 按 tag 规则另行处理 |
 
 **删前四查**（缺一项不得删）：
@@ -81,10 +81,11 @@ git branch -D <branch>     # 确认独有提交已被新 tip 取代时使用
 git push origin --delete <branch>
 ```
 
-- 远端删除前先 `git ls-remote --heads origin` 确认目标分支存在且不是 `main`/`release/*`/`rc`/他人的共享分支；
+- **交付分支远端不得删除**：已推送、跑过 CI、等待评审/合并的 `feat/*` 交付分支是评审/MR/流水线证据；任务结束或切换下一任务时，远端必须保留该交付分支，不得因“只留当前交付分支”把它删掉。仅清理同一功能的旧分支、备份分支与临时分支；确需删交付分支时由用户明确指示；
+- 远端删除前先 `git ls-remote --heads origin` 确认目标分支存在且不是 `main`/`release/*`/`rc`/他人的共享分支/待评审交付分支；
 - 不使用 `git push --force` / `--force-with-lease` 改写历史；若 hook 拦截，说明原因并交用户本人确认；
 - **force push 被拦的处理（硬规则）**：不得把“远端分支仍是旧提交”的状态留到下一次；当场向用户给出精确命令，或经用户确认后删除旧远端分支（`git push origin --delete <branch>`）再重新推送新提交；并在报告/文档记录最终引用；
-- **清理后复查**：本地只保留当前交付分支 + `main`/`master`/`develop`/受保护分支；自己创建的旧分支/临时分支不得残留；远端同样逐项核对并列出保留清单；
+- **清理后复查**：本地只保留当前交付分支 + `main`/`master`/`develop`/受保护分支；自己创建的旧分支/临时分支不得残留；远端逐项核对并列出保留清单，**已交付任务的分支保留在远端**；
 - 清理 `worktree`：`$LOSSKILL_HOME/scripts/worktree.sh list --project-root <项目根>`，已合流的用 `worktree.sh cleanup --project-root <项目根> [--dry-run]` 或 `worktree.sh remove <T>`；删除 worktree 后再删对应 `wt/*` 分支；
 - 多仓库各自盘点（如 `flash-agv`、`flash-agv-parameters`、`iobox`），不要把 A 仓库的分支操作套到 B 仓库；
 - 删除后复查 `git branch -a`、`git ls-remote --heads origin`、`git status -sb`。
